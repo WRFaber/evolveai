@@ -1,0 +1,13 @@
+[package]
+name = "evolveai"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "evolveai"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+evolveai-core = { path = "../../crates/core" }
