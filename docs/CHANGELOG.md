@@ -9,18 +9,15 @@ The project is currently in early development.
 
 ### Added
 
-- Local hardware profiling.
-- CPU, memory and operating system detection.
-- Storage volume detection.
-- GPU enumeration using wgpu.
-- GPU vendor and device classification.
-- Graphics backend reporting.
-- GPU adapter deduplication across graphics backends.
-- Windows DXGI dedicated VRAM detection.
-- Structured GPU memory information.
-- Hardware profile serialization.
-- CLI hardware scan reporting.
-- Hardware detection unit tests.
+- Windows-first local hardware profiling, including CPU, memory, storage and GPU information.
+- GPU adapter classification and VRAM reporting where available.
+- Local Ollama runtime detection through its version API.
+- Local Ollama executable detection on Windows and through system PATH.
+- Configurable Ollama API endpoint.
+- Local model inventory using the Ollama /api/tags endpoint.
+- Model metadata extraction, including format, family, parameter size and quantization.
+- Human-readable model size formatting.
+- HTTP integration tests covering model inventory, empty inventories, unsuccessful responses and invalid JSON.
 
 ### Technical
 
