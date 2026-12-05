@@ -1,4 +1,3 @@
-
 use serde::{Deserialize, Serialize};
 
 /// Memory information reported by the operating system for a GPU.
@@ -16,10 +15,7 @@ pub struct GpuMemoryInfo {
 ///
 /// Only assigns memory when exactly one matching GPU and one matching
 /// DXGI adapter exist for the vendor/device identifier pair.
-pub fn apply_dedicated_vram(
-    gpus: &mut [super::gpu::GpuInfo],
-    memory_info: &[GpuMemoryInfo],
-) {
+pub fn apply_dedicated_vram(gpus: &mut [super::gpu::GpuInfo], memory_info: &[GpuMemoryInfo]) {
     for index in 0..gpus.len() {
         let vendor_id = gpus[index].vendor_id;
         let device_id = gpus[index].device_id;
@@ -31,34 +27,25 @@ pub fn apply_dedicated_vram(
         let matching_gpu_count = gpus
             .iter()
             .filter(|candidate| {
-                candidate.vendor_id == vendor_id
-                    && candidate.device_id == device_id
+                candidate.vendor_id == vendor_id && candidate.device_id == device_id
             })
             .count();
 
         let matching_adapters: Vec<&GpuMemoryInfo> = memory_info
             .iter()
-            .filter(|info| {
-                info.vendor_id == vendor_id
-                    && info.device_id == device_id
-            })
+            .filter(|info| info.vendor_id == vendor_id && info.device_id == device_id)
             .collect();
 
         if matching_gpu_count == 1 && matching_adapters.len() == 1 {
-            gpus[index].dedicated_vram_bytes =
-                matching_adapters[0].dedicated_video_memory_bytes;
+            gpus[index].dedicated_vram_bytes = matching_adapters[0].dedicated_video_memory_bytes;
         }
     }
 }
 
-
 /// Detects GPU memory using Windows DXGI.
 #[cfg(target_os = "windows")]
 pub fn detect_gpu_memory() -> Vec<GpuMemoryInfo> {
-    use windows::Win32::Graphics::Dxgi::{
-        CreateDXGIFactory1,
-        IDXGIFactory1,
-    };
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
 
     let mut results = Vec::new();
 
@@ -89,9 +76,7 @@ pub fn detect_gpu_memory() -> Vec<GpuMemoryInfo> {
                 .position(|character| *character == 0)
                 .unwrap_or(description.Description.len());
 
-            let adapter_name = String::from_utf16_lossy(
-                &description.Description[..name_length],
-            );
+            let adapter_name = String::from_utf16_lossy(&description.Description[..name_length]);
 
             // Ignore adapters without usable hardware identifiers.
             if description.VendorId == 0 || description.DeviceId == 0 {
@@ -102,12 +87,9 @@ pub fn detect_gpu_memory() -> Vec<GpuMemoryInfo> {
                 vendor_id: description.VendorId,
                 device_id: description.DeviceId,
                 adapter_name,
-                dedicated_video_memory_bytes:
-                    nonzero_memory(description.DedicatedVideoMemory),
-                dedicated_system_memory_bytes:
-                    nonzero_memory(description.DedicatedSystemMemory),
-                shared_system_memory_bytes:
-                    nonzero_memory(description.SharedSystemMemory),
+                dedicated_video_memory_bytes: nonzero_memory(description.DedicatedVideoMemory),
+                dedicated_system_memory_bytes: nonzero_memory(description.DedicatedSystemMemory),
+                shared_system_memory_bytes: nonzero_memory(description.SharedSystemMemory),
             });
         }
     }
@@ -117,11 +99,7 @@ pub fn detect_gpu_memory() -> Vec<GpuMemoryInfo> {
 
 /// Returns None instead of reporting unavailable memory as zero.
 fn nonzero_memory(bytes: usize) -> Option<u64> {
-    if bytes == 0 {
-        None
-    } else {
-        Some(bytes as u64)
-    }
+    if bytes == 0 { None } else { Some(bytes as u64) }
 }
 
 /// Non-Windows platforms do not yet have a VRAM provider.

@@ -1,4 +1,3 @@
-
 use serde::{Deserialize, Serialize};
 
 /// Classification of a detected graphics adapter.
@@ -90,15 +89,11 @@ fn merge_gpu_adapters(adapters: Vec<GpuInfo>) -> Vec<GpuInfo> {
     for adapter in adapters {
         let matching_gpu = merged.iter_mut().find(|existing| {
             same_physical_gpu(existing, &adapter)
-                && !existing
-                    .available_backends
-                    .contains(&adapter.backend)
+                && !existing.available_backends.contains(&adapter.backend)
         });
 
         if let Some(existing) = matching_gpu {
-            existing
-                .available_backends
-                .push(adapter.backend.clone());
+            existing.available_backends.push(adapter.backend.clone());
 
             // Preserve additional driver information if available.
             if existing.driver.is_none() {
@@ -126,13 +121,9 @@ fn merge_gpu_adapters(adapters: Vec<GpuInfo>) -> Vec<GpuInfo> {
 /// Dedicated VRAM remains unavailable because wgpu does not
 /// expose a reliable dedicated-memory capacity field.
 pub async fn detect_gpus() -> Vec<GpuInfo> {
-    let instance = wgpu::Instance::new(
-        wgpu::InstanceDescriptor::new_without_display_handle(),
-    );
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
 
-    let adapters = instance
-        .enumerate_adapters(wgpu::Backends::all())
-        .await;
+    let adapters = instance.enumerate_adapters(wgpu::Backends::all()).await;
 
     let detected: Vec<GpuInfo> = adapters
         .into_iter()
@@ -167,10 +158,7 @@ pub async fn detect_gpus() -> Vec<GpuInfo> {
 
     let memory_info = crate::vram::detect_gpu_memory();
 
-    crate::vram::apply_dedicated_vram(
-        &mut merged,
-        &memory_info,
-    );
+    crate::vram::apply_dedicated_vram(&mut merged, &memory_info);
 
     merged
 }
@@ -211,47 +199,23 @@ mod tests {
 
     #[test]
     fn gpu_information_can_be_serialized() {
-        let gpu = test_gpu(
-            "Test GPU",
-            0x10DE,
-            1234,
-            GpuDeviceType::Discrete,
-            "Dx12",
-        );
+        let gpu = test_gpu("Test GPU", 0x10DE, 1234, GpuDeviceType::Discrete, "Dx12");
 
         assert!(serde_json::to_string(&gpu).is_ok());
     }
 
     #[test]
     fn unavailable_vram_is_not_reported_as_zero() {
-        let gpu = test_gpu(
-            "Test GPU",
-            0x1002,
-            1234,
-            GpuDeviceType::Discrete,
-            "Vulkan",
-        );
+        let gpu = test_gpu("Test GPU", 0x1002, 1234, GpuDeviceType::Discrete, "Vulkan");
 
         assert_eq!(gpu.dedicated_vram_bytes, None);
     }
 
     #[test]
     fn merges_same_physical_gpu_across_backends() {
-        let dx12 = test_gpu(
-            "Test GPU",
-            0x10DE,
-            1234,
-            GpuDeviceType::Discrete,
-            "Dx12",
-        );
+        let dx12 = test_gpu("Test GPU", 0x10DE, 1234, GpuDeviceType::Discrete, "Dx12");
 
-        let vulkan = test_gpu(
-            "Test GPU",
-            0x10DE,
-            1234,
-            GpuDeviceType::Discrete,
-            "Vulkan",
-        );
+        let vulkan = test_gpu("Test GPU", 0x10DE, 1234, GpuDeviceType::Discrete, "Vulkan");
 
         let result = merge_gpu_adapters(vec![dx12, vulkan]);
 
@@ -264,21 +228,9 @@ mod tests {
 
     #[test]
     fn does_not_merge_different_physical_gpus() {
-        let gpu_a = test_gpu(
-            "GPU A",
-            0x10DE,
-            1234,
-            GpuDeviceType::Discrete,
-            "Dx12",
-        );
+        let gpu_a = test_gpu("GPU A", 0x10DE, 1234, GpuDeviceType::Discrete, "Dx12");
 
-        let gpu_b = test_gpu(
-            "GPU B",
-            0x10DE,
-            5678,
-            GpuDeviceType::Discrete,
-            "Vulkan",
-        );
+        let gpu_b = test_gpu("GPU B", 0x10DE, 5678, GpuDeviceType::Discrete, "Vulkan");
 
         let result = merge_gpu_adapters(vec![gpu_a, gpu_b]);
 
@@ -287,13 +239,7 @@ mod tests {
 
     #[test]
     fn does_not_merge_virtual_adapters() {
-        let virtual_a = test_gpu(
-            "Virtual GPU",
-            0x10DE,
-            1234,
-            GpuDeviceType::Virtual,
-            "Dx12",
-        );
+        let virtual_a = test_gpu("Virtual GPU", 0x10DE, 1234, GpuDeviceType::Virtual, "Dx12");
 
         let virtual_b = test_gpu(
             "Virtual GPU",
@@ -310,13 +256,7 @@ mod tests {
 
     #[test]
     fn does_not_merge_same_backend_entries() {
-        let gpu_a = test_gpu(
-            "Test GPU",
-            0x10DE,
-            1234,
-            GpuDeviceType::Discrete,
-            "Dx12",
-        );
+        let gpu_a = test_gpu("Test GPU", 0x10DE, 1234, GpuDeviceType::Discrete, "Dx12");
 
         let gpu_b = gpu_a.clone();
 

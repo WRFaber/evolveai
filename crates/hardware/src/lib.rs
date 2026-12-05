@@ -1,5 +1,5 @@
-﻿pub mod vram;
 pub mod gpu;
+pub mod vram;
 
 pub use gpu::{GpuDeviceType, GpuInfo};
 
@@ -70,8 +70,7 @@ impl HardwareProfile {
             .collect();
 
         Self {
-            operating_system: System::name()
-                .unwrap_or_else(|| "Unknown".to_string()),
+            operating_system: System::name().unwrap_or_else(|| "Unknown".to_string()),
             os_version: System::os_version(),
             kernel_version: System::kernel_version(),
             hostname: System::host_name(),

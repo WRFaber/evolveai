@@ -1,6 +1,7 @@
-
 use clap::{Parser, Subcommand};
 use evolveai_hardware::HardwareProfile;
+use evolveai_model_manager::{format_model_size, list_ollama_models};
+use evolveai_runtimes::{detect_ollama, detect_ollama_executable, validate_endpoint};
 
 #[derive(Parser)]
 #[command(
@@ -20,6 +21,13 @@ enum Commands {
 
     /// Scan local hardware
     Scan,
+
+    /// Display locally installed AI models
+    Models {
+        /// Local Ollama API endpoint
+        #[arg(long, default_value = "http://127.0.0.1:11434")]
+        endpoint: String,
+    },
 
     /// Discover new open-weight models
     Research,
@@ -91,7 +99,6 @@ async fn main() {
                 profile.available_memory_bytes as f64 / 1_073_741_824.0
             );
 
-
             println!();
             println!("STORAGE");
 
@@ -138,10 +145,7 @@ async fn main() {
                         println!("  - {}", backend);
                     }
 
-                    println!(
-                        "Driver: {}",
-                        gpu.driver.as_deref().unwrap_or("Unknown")
-                    );
+                    println!("Driver: {}", gpu.driver.as_deref().unwrap_or("Unknown"));
 
                     println!(
                         "Driver Information: {}",
@@ -149,10 +153,9 @@ async fn main() {
                     );
 
                     match gpu.dedicated_vram_bytes {
-                        Some(bytes) => println!(
-                            "Dedicated VRAM: {:.2} GB",
-                            bytes as f64 / 1_073_741_824.0
-                        ),
+                        Some(bytes) => {
+                            println!("Dedicated VRAM: {:.2} GB", bytes as f64 / 1_073_741_824.0)
+                        }
                         None => println!("Dedicated VRAM: Not available"),
                     }
                 }
@@ -161,6 +164,106 @@ async fn main() {
             println!();
             println!("Scan completed successfully.");
             println!("All hardware information was collected locally.");
+            println!("No data transmitted.");
+        }
+
+        Commands::Models { endpoint } => {
+            println!();
+            println!("EvolveAI Local Model Inventory");
+            println!("==============================");
+
+            let endpoint = match validate_endpoint(&endpoint) {
+                Ok(endpoint) => endpoint,
+                Err(error) => {
+                    eprintln!("Invalid endpoint: {error}");
+                    return;
+                }
+            };
+
+            let executable = detect_ollama_executable();
+
+            println!();
+
+            match &executable {
+                Some(path) => {
+                    println!("Windows Installation: Detected");
+                    println!("Executable: {}", path.display());
+                }
+                None => {
+                    println!("Windows Installation: Not detected");
+                }
+            }
+
+            let runtime = match detect_ollama(&endpoint).await {
+                Ok(runtime) => runtime,
+                Err(error) => {
+                    println!();
+                    println!("Ollama is unavailable.");
+                    println!("Endpoint: {endpoint}");
+                    println!("Reason: {error}");
+                    return;
+                }
+            };
+
+            println!("Runtime Status: Available");
+            println!("Runtime: Ollama");
+            println!(
+                "Version: {}",
+                runtime.version.as_deref().unwrap_or("Unknown")
+            );
+            println!("Endpoint: {}", runtime.endpoint);
+
+            match list_ollama_models(&runtime.endpoint).await {
+                Ok(models) => {
+                    println!();
+                    println!("Installed Models: {}", models.len());
+
+                    if models.is_empty() {
+                        println!("No locally installed models were found.");
+                    } else {
+                        for (index, model) in models.iter().enumerate() {
+                            println!();
+                            println!("Model {}: {}", index + 1, model.name);
+                            println!("Identifier: {}", model.model_id);
+                            println!("Size: {}", format_model_size(model.size_bytes));
+
+                            println!("Format: {}", model.format.as_deref().unwrap_or("Unknown"));
+
+                            println!("Family: {}", model.family.as_deref().unwrap_or("Unknown"));
+
+                            println!(
+                                "Parameters: {}",
+                                model.parameter_size.as_deref().unwrap_or("Unknown")
+                            );
+
+                            println!(
+                                "Quantization: {}",
+                                model.quantization_level.as_deref().unwrap_or("Unknown")
+                            );
+                        }
+                    }
+                }
+
+                Err(error) => {
+                    println!();
+                    println!("Runtime Status: Unavailable");
+                    println!("Ollama is unavailable.");
+                    println!("Endpoint: {endpoint}");
+                    println!("Reason: {error}");
+
+                    if executable.is_some() {
+                        println!("Ollama appears installed but its API is unavailable.");
+                    } else {
+                        println!("Ollama may be running through Docker or another deployment.");
+                    }
+
+                    return;
+                }
+            }
+
+            println!();
+            println!("Inventory collected locally.");
+            println!("No model downloads or modifications performed.");
             println!("No data transmitted.");
         }
 
