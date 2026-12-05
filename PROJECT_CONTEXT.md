@@ -1,372 +1,570 @@
+EvolveAI — Project Context
+Your local AI. Continuously evolving.
+1. Project Identity
 
-# EvolveAI — Project Context
+EvolveAI is a privacy-first, local AI intelligence and improvement platform.
 
-> Your local AI. Continuously evolving.
-
-## 1. Project Identity
-
-EvolveAI is a privacy-first, local AI intelligence and
-improvement platform.
-
-Its purpose is to continuously monitor the open-weight AI
-ecosystem, evaluate new model releases against a user's
-local hardware, existing models, inference runtimes, and
-personal goals, and recommend meaningful improvements.
+Its purpose is to continuously monitor the open-weight AI ecosystem, evaluate new model releases against a user's local hardware, existing models, inference runtimes, and personal goals, and recommend meaningful improvements.
 
 EvolveAI is not simply a model tracker or leaderboard.
 
 It answers:
 
-"What has changed in the open-weight AI ecosystem, what
-can my hardware run, and would adopting it meaningfully
-improve my local AI capabilities?"
+"What has changed in the open-weight AI ecosystem, what can my hardware run, and would adopting it meaningfully improve my local AI capabilities?"
 
-## 2. Core Product Principles
+The long-term objective is to provide users with an intelligent system that helps them continuously improve their local AI environment while retaining complete control over their hardware information, preferences, models, and data.
 
-1. Local-first architecture.
-2. Privacy by design.
-3. Offline functionality wherever possible.
-4. No telemetry or analytics.
-5. No transmission of user hardware information.
-6. No transmission of installed model inventories.
-7. No transmission of user goals or preferences.
-8. Online discovery must be explicitly enabled or initiated.
-9. All evaluation and personalization happens locally.
-10. Recommendations must be explainable.
-11. Modular Rust architecture.
-12. Avoid unnecessary dependencies and complexity.
-
-## 3. Technology Stack
+2. Core Product Principles
+Local-first architecture.
+Privacy by design.
+Offline functionality wherever possible.
+No telemetry or analytics.
+No transmission of user hardware information.
+No transmission of installed model inventories.
+No transmission of user goals or preferences.
+Online discovery must be explicitly enabled or initiated.
+All evaluation and personalization happens locally.
+Recommendations must be explainable.
+Modular Rust architecture.
+Avoid unnecessary dependencies and complexity.
+Prefer reliable, verifiable information over speculative estimates.
+Clearly distinguish detected, inferred, and unavailable information.
+3. Technology Stack
 
 Primary language:
-- Rust
+
+Rust
 
 Workspace:
-- Cargo workspace
+
+Cargo workspace
 
 CLI:
-- clap
+
+clap
+
+Asynchronous operations:
+
+Tokio
+
+HTTP integration:
+
+reqwest
+
+Serialization:
+
+serde
+serde_json
+
+Hardware detection:
+
+sysinfo
+wgpu
+Platform-specific detection APIs where necessary.
 
 Future desktop application:
-- Tauri
+
+Tauri
 
 Future frontend:
-- To be determined.
+
+To be determined.
 
 Local persistence:
-- To be determined. Evaluate SQLite as the initial
-  database option.
+
+To be determined. Evaluate SQLite as the initial database option.
 
 External model information:
-- Hugging Face
-- GitHub
-- Other providers as justified.
+
+Hugging Face
+GitHub
+Other providers as justified.
 
 Local inference integrations:
-- Ollama
-- llama.cpp
-- LM Studio
-- Additional runtimes as appropriate.
+
+Ollama
+llama.cpp
+LM Studio
+Additional runtimes as appropriate.
 
 Primary development environment:
-- Windows
-- VS Code
-- PowerShell
 
-## 4. Repository Structure
+Windows
+VS Code
+PowerShell
 
-The established local directory structure is:
+Windows is the initial development and validation platform. The architecture should remain platform-independent wherever practical.
 
-apps/
-  cli/
+4. Repository Structure
 
-crates/
-  core/
-  hardware/
-  discovery/
-  research/
-  recommendations/
-  compatibility/
-  model_manager/
-  runtimes/
-  scheduler/
-  database/
-  reporting/
+The established repository structure is:
 
-providers/
-  huggingface/
-  github/
-  ollama/
+apps/ cli/
+
+crates/ core/ hardware/ discovery/ research/ recommendations/ compatibility/ model_manager/ runtimes/ scheduler/ database/ reporting/
+
+providers/ huggingface/ github/ ollama/
 
 docs/
 
-tests/
-  fixtures/
+tests/ fixtures/
 
-Do not replace or simplify this structure without
-discussing the architectural consequences first.
+Do not replace or simplify this structure without discussing the architectural consequences first.
 
-The directories represent the intended modular
-architecture. Not all crates are implemented or
-registered in Cargo.toml yet.
+The directories represent the intended modular architecture. Not all crates currently contain implemented functionality.
 
-## 5. Crate Responsibilities
+5. Crate Responsibilities
 
-core:
-Shared types, configuration, traits, errors and
-application-level interfaces.
+core
 
-hardware:
-Local CPU, GPU, RAM, storage and operating system
-detection.
+Shared types, configuration, traits, errors and application-level interfaces.
 
-discovery:
+hardware
+
+Local CPU, GPU, RAM, storage and operating system detection.
+
+discovery
+
 Model release discovery and source coordination.
 
-research:
-Model metadata, specifications, benchmarks, licensing
-and capability research.
+research
 
-recommendations:
+Model metadata, specifications, benchmarks, licensing and capability research.
+
+recommendations
+
 Personalized model recommendations based on user goals.
 
-compatibility:
+compatibility
+
 Hardware, memory, quantization and runtime compatibility.
 
-model_manager:
+model_manager
+
 Local model inventory and lifecycle management.
 
-runtimes:
+runtimes
+
 Integration with local inference engines.
 
-scheduler:
+scheduler
+
 Scheduled and on-demand monitoring and task execution.
 
-database:
-Local metadata, configuration, history and evaluation
-persistence.
+database
 
-reporting:
+Local metadata, configuration, history and evaluation persistence.
+
+reporting
+
 Release reports, comparisons and recommendation summaries.
 
-providers/huggingface:
+providers/huggingface
+
 Hugging Face integration.
 
-providers/github:
+providers/github
+
 GitHub release and repository integration.
 
-providers/ollama:
+providers/ollama
+
 Local Ollama integration.
 
-## 6. Product Capabilities
+Crate responsibilities should remain clearly separated. External provider integrations must not introduce remote dependencies into local hardware profiling, compatibility evaluation, or personalized recommendations.
 
-### Local Intelligence
-
-- Hardware profiling.
-- GPU detection.
-- Local model inventory.
-- Runtime discovery.
-- Available resource assessment.
-- Model compatibility analysis.
-- Personalized recommendations.
-
-### Model Intelligence
-
-- Open-weight model discovery.
-- Model architecture identification.
-- Parameter and context information.
-- Quantization availability.
-- VRAM and RAM requirements.
-- Benchmark and capability analysis.
-- License identification.
-- Release tracking.
-
-### Continuous Monitoring
-
-- On-demand model discovery.
-- Weekly scheduled discovery.
-- Configurable monitoring intervals.
-- Release deduplication.
-- Historical release tracking.
-- Change detection.
-- Local notifications and reports.
-
-### Personalized Recommendations
+6. Product Capabilities
+Local Intelligence
+Hardware profiling.
+GPU detection and classification.
+Local model inventory.
+Runtime discovery.
+Available resource assessment.
+Model compatibility analysis.
+Personalized recommendations.
+Model Intelligence
+Open-weight model discovery.
+Model architecture identification.
+Parameter and context information.
+Quantization availability.
+VRAM and RAM requirements.
+Benchmark and capability analysis.
+License identification.
+Release tracking.
+Model version and metadata comparison.
+Continuous Monitoring
+On-demand model discovery.
+Weekly scheduled discovery.
+Configurable monitoring intervals.
+Release deduplication.
+Historical release tracking.
+Change detection.
+Local notifications and reports.
+Personalized Recommendations
 
 Evaluate new releases against:
-- Hardware capabilities.
-- Available memory.
-- Existing models.
-- Inference runtimes.
-- User-defined goals.
-- Performance requirements.
-- Model licensing.
-- Practical upgrade benefits.
 
-Recommendations must explain why a model is or is not
-worth adopting.
+Hardware capabilities.
+Available memory.
+Existing models.
+Inference runtimes.
+User-defined goals.
+Performance requirements.
+Model licensing.
+Practical upgrade benefits.
 
-## 7. Privacy Architecture
+Recommendations must explain why a model is or is not worth adopting.
+
+The system should distinguish between technically compatible models and models that offer meaningful improvements.
+
+7. Privacy Architecture
 
 EvolveAI must never upload personal user data.
 
 The following must remain local:
-- Hardware profiles.
-- GPU and CPU information.
-- Installed model inventories.
-- User goals.
-- Preferences.
-- Runtime configurations.
-- Evaluation results.
-- Recommendation history.
+
+Hardware profiles.
+GPU and CPU information.
+Installed model inventories.
+User goals.
+Preferences.
+Runtime configurations.
+Evaluation results.
+Recommendation history.
 
 Online discovery retrieves public information only.
 
-No telemetry, analytics, automatic cloud synchronization,
-or remote user profiling.
+No telemetry, analytics, automatic cloud synchronization, or remote user profiling.
 
 Online operations must be separated from local evaluation.
 
 Scheduled network discovery must be opt-in.
 
-The application must remain useful without internet access
-using locally cached information.
+The application must remain useful without internet access using locally cached information.
+
+Local runtime connections must be explicitly configured and validated. Runtime discovery and model inventory operations must not automatically download, delete, or modify models.
 
 See docs/PRIVACY.md.
 
+8. Current Implementation Status
 
-## 8. Current Implementation Status
+Implementation status reflects functionality present in the repository, not merely planned architecture.
 
-### Completed
+Completed
 
-- Rust 2024 workspace established.
-- Modular crate structure registered.
-- CLI scaffold implemented.
-- Shared core library implemented.
-- Hardware profiling implemented.
-- CPU identification and logical/physical core counts.
-- Operating system and kernel information.
-- Total and available system RAM.
-- Storage volume identification and capacity.
-- GPU enumeration using wgpu.
-- GPU vendor and device identification.
-- Integrated, discrete, virtual and CPU adapter classification.
-- Graphics backend identification.
-- GPU adapter deduplication across different backends.
-- Windows DXGI dedicated VRAM detection.
-- Conservative GPU-to-memory matching.
-- Hardware profile serialization.
-- CLI hardware reporting.
-- Hardware unit tests.
+Workspace and application foundation
 
-### Platform support
+Rust 2024 workspace established.
+Modular crate structure registered.
+CLI scaffold implemented.
+Shared core library implemented.
+Asynchronous CLI execution established.
 
-Windows:
-- CPU, memory, OS and storage detection.
-- GPU enumeration.
-- Dedicated VRAM detection through DXGI.
+Hardware profiling
 
-Linux:
-- Hardware detection providers remain outstanding.
+CPU identification.
+Logical and physical CPU core counts where available.
+Operating system and kernel information.
+Total and available system RAM.
+Storage volume identification and capacity.
+GPU enumeration using wgpu.
+GPU vendor and device identification.
+Integrated, discrete, virtual and CPU adapter classification.
+Graphics backend identification.
+GPU adapter deduplication across different backends.
+Windows DXGI dedicated VRAM detection.
+Conservative GPU-to-memory matching.
+Hardware profile serialization.
+CLI hardware reporting.
+Hardware unit tests.
 
-macOS:
-- Hardware detection providers remain outstanding.
-- Unified memory handling remains outstanding.
+Local runtime integration
 
-### Confirmed CLI commands
+Ollama runtime detection through its local version API.
+Configurable Ollama endpoint.
+Localhost and loopback endpoint validation.
+Rejection of remote endpoints.
+Rejection of credentials, query parameters and fragments.
+Windows Ollama executable detection.
+System PATH executable detection.
+Runtime error handling.
 
-- evolveai info
-- evolveai scan
-- evolveai research
-- evolveai recommend
+Local model inventory
 
-The scan command now reports local hardware information,
-including graphics adapters and dedicated VRAM where
-reliable information is available.
+Ollama /api/tags integration.
+Local model enumeration.
+Model identifiers and sizes.
+Model format information.
+Model family information.
+Parameter size metadata.
+Quantization metadata.
+Human-readable model size formatting.
+Read-only inventory operations.
 
-### Remaining implementation
+Testing
 
-- Linux GPU and VRAM detection.
-- macOS GPU and unified memory detection.
-- Accelerator capability detection.
-- Additional hardware validation.
-- Hardware profile persistence.
-- Local model inventory.
-- Runtime discovery.
-- Model compatibility analysis.
-- Personalized recommendations.
+Hardware unit tests.
+Manufacturer identification tests.
+GPU serialization tests.
+Runtime endpoint validation tests.
+Ollama executable detection tests.
+Model inventory HTTP integration tests.
+Empty inventory handling.
+Successful model metadata parsing.
+HTTP error handling.
+Invalid response handling.
+Platform Support
 
-## 9. Current Development Milestone
+Windows
 
-Milestone 2: Hardware Profiling.
+CPU, memory, OS and storage detection.
+GPU enumeration.
+Dedicated VRAM detection through DXGI.
+Initial Ollama executable detection.
 
-Status: IN PROGRESS.
+Windows is the initial validated development platform.
 
-Completed functionality:
-- CPU and system memory detection.
-- Operating system detection.
-- Storage detection.
-- GPU enumeration.
-- GPU vendor and device classification.
-- Graphics backend identification.
-- Windows dedicated VRAM detection.
-- CLI hardware reporting.
+Linux
 
-Next outstanding tasks:
-1. Validate hardware detection across additional Windows
-   configurations.
-2. Improve GPU identity matching for multi-GPU systems.
-3. Investigate accelerator capabilities.
-4. Implement Linux GPU and memory detection.
-5. Implement macOS GPU and unified memory detection.
-6. Complete hardware profile validation.
+Hardware detection providers remain outstanding.
+GPU and VRAM detection remain outstanding.
+Runtime executable detection requires platform validation.
 
-The next major development phase is local model and
-runtime discovery, following completion of hardware
-profiling.
+macOS
+
+Hardware detection providers remain outstanding.
+GPU and unified memory handling remain outstanding.
+Runtime executable detection requires platform validation.
+Confirmed CLI Commands
+evolveai info
+evolveai scan
+evolveai models
+evolveai research
+evolveai recommend
+
+Implemented commands:
+
+info
+scan
+models
+
+Research and recommendation commands currently serve as placeholders until their respective functionality is implemented.
+
+Outstanding Implementation
+Open-weight model discovery.
+Hugging Face provider integration.
+GitHub provider integration.
+Model metadata enrichment.
+Model licensing research.
+Benchmark and capability research.
+Hardware/model compatibility evaluation.
+Personalized recommendations.
+Persistent local model inventory.
+Historical release tracking.
+Scheduled monitoring.
+Local reporting.
+Linux hardware support.
+macOS hardware support.
 
 Do not assume planned functionality is implemented.
 
-## 10. Development Workflow
+9. Development Phases and Current Progress
 
-Development is performed collaboratively through ChatGPT
-and local VS Code.
+EvolveAI follows a phased development approach. Phases build upon the previous foundations while allowing individual components to evolve incrementally.
 
-The developer manually copies complete files into the
-repository and runs commands in PowerShell.
+Phase 1 — Architecture and Workspace Foundation
 
-When implementing changes:
+Status: COMPLETED
 
-1. Inspect existing files before modifying them.
-2. Provide exact file paths.
-3. Provide complete file contents.
-4. Identify Cargo.toml changes.
-5. Explain new dependencies.
-6. Provide exact build and test commands.
-7. Resolve errors before continuing.
-8. Update project documentation after milestones.
-9. Preserve existing working functionality.
-10. Avoid large untested changes.
+Objectives:
 
-Use incremental, independently testable milestones.
+Establish the Rust workspace.
+Define the modular architecture.
+Establish shared application interfaces.
+Implement the initial CLI.
+Document architecture, privacy and development decisions.
+Phase 2 — Local Hardware Intelligence
 
-Never assume code has been implemented merely because
-it appears in the roadmap.
+Status: SUBSTANTIALLY COMPLETED
 
-## 11. AI Collaboration Instructions
+Objectives:
+
+Identify local hardware.
+Establish hardware profile structures.
+Detect CPU and memory resources.
+Identify storage volumes.
+Enumerate graphics adapters.
+Identify GPU manufacturers and device types.
+Retrieve reliable dedicated VRAM information on Windows.
+Provide structured hardware reporting.
+
+Completed functionality is documented in Section 8.
+
+Remaining work:
+
+Additional Windows hardware validation.
+Improve GPU identity matching for unusual multi-GPU configurations.
+Investigate accelerator capabilities.
+Linux hardware providers.
+macOS hardware providers.
+Cross-platform hardware validation.
+Phase 3 — Local Runtime and Model Intelligence
+
+Status: IN PROGRESS
+
+Objectives:
+
+Identify installed local inference runtimes.
+Communicate with supported local runtime APIs.
+Inventory installed models.
+Retrieve model metadata.
+Establish a common local model representation.
+Support multiple local inference engines.
+
+Completed functionality:
+
+Ollama runtime detection.
+Local Ollama executable detection.
+Configurable local API endpoint.
+Endpoint security validation.
+Ollama model inventory.
+Model metadata extraction.
+
+Next outstanding tasks:
+
+Validate runtime integration across different Ollama configurations, including Docker-hosted deployments.
+Improve runtime detection and error reporting.
+Establish a consistent runtime abstraction.
+Investigate local model file discovery where appropriate.
+Evaluate additional inference runtime integrations.
+Expand automated integration testing.
+Phase 4 — Open-Weight Model Discovery and Research
+
+Status: NOT STARTED
+
+Objectives:
+
+Integrate public model information sources.
+Discover new model releases.
+Retrieve model specifications.
+Identify model architectures.
+Collect parameter and context information.
+Identify quantization variants.
+Retrieve benchmark information.
+Evaluate licensing.
+Track model releases and metadata changes.
+
+Initial provider targets:
+
+Hugging Face.
+GitHub.
+
+All external discovery must remain opt-in.
+
+Public model information may be retrieved externally, but user hardware profiles, installed models, preferences and recommendations must never be transmitted.
+
+Phase 5 — Hardware and Model Compatibility
+
+Status: NOT STARTED
+
+Objectives:
+
+Evaluate model requirements against local hardware.
+Estimate memory requirements.
+Evaluate VRAM and RAM constraints.
+Assess quantization options.
+Evaluate supported inference runtimes.
+Distinguish compatible models from impractical configurations.
+Provide explainable compatibility results.
+
+All compatibility calculations must happen locally.
+
+Phase 6 — Personalized Recommendations
+
+Status: NOT STARTED
+
+Objectives:
+
+Introduce user-defined AI goals.
+Evaluate new models against existing local capabilities.
+Identify meaningful improvements.
+Compare model capabilities and resource requirements.
+Explain recommendation reasoning.
+Identify when an upgrade is not worthwhile.
+
+All personalization and recommendation calculations must happen locally.
+
+Phase 7 — Persistence, Monitoring and Reporting
+
+Status: NOT STARTED
+
+Objectives:
+
+Establish local persistence.
+Store model metadata and release history.
+Cache public discovery information.
+Implement release deduplication.
+Introduce configurable monitoring intervals.
+Support on-demand and scheduled discovery.
+Generate local reports and notifications.
+
+Scheduled network operations must be explicitly enabled.
+
+Phase 8 — Desktop Application and Cross-Platform Expansion
+
+Status: NOT STARTED
+
+Objectives:
+
+Introduce a Tauri desktop application.
+Develop a suitable frontend.
+Provide graphical hardware and model inventories.
+Present compatibility evaluations and recommendations.
+Expand and validate Linux hardware support.
+Expand and validate macOS hardware support.
+Maintain feature parity with the CLI where practical.
+
+The desktop application must use the same underlying Rust functionality rather than duplicating business logic.
+
+10. Development Strategy
+
+Development should proceed incrementally, with each milestone tested before moving forward.
+
+The initial implementation and validation environment is Windows using VS Code and PowerShell.
+
+However, platform-specific implementation must remain isolated behind common interfaces wherever practical.
+
+The development process should prioritize:
+
+Correctness.
+Privacy.
+Maintainability.
+Reliable hardware and model information.
+Explainable evaluation.
+Incremental testing.
+Minimal unnecessary dependencies.
+
+Avoid premature optimization and unnecessary complexity.
+
+Do not implement advanced hardware benchmarking or automated model management before the core intelligence and recommendation capabilities are established.
+
+11. AI Collaboration Instructions
 
 Any AI assistant continuing this project must:
 
-- Read this file first.
-- Read the roadmap.
-- Read the architecture documentation.
-- Read the privacy requirements.
-- Inspect the actual repository before proposing changes.
-- Confirm the current implementation state.
-- Avoid inventing files or completed features.
-- Preserve the established directory structure.
-- Explain architectural changes before implementing them.
-- Prioritize correctness, maintainability and privacy.
+Read this file first.
+Read the roadmap.
+Read the architecture documentation.
+Read the privacy requirements.
+Inspect the actual repository before proposing changes.
+Confirm the current implementation state.
+Avoid inventing files or completed features.
+Preserve the established directory structure.
+Explain architectural changes before implementing them.
+Prioritize correctness, maintainability and privacy.
+Provide complete files when requesting file replacements.
+Provide exact PowerShell commands and instructions.
+Work incrementally and test each milestone.
 
 Do not redesign the project from scratch.
 
@@ -374,44 +572,53 @@ Do not add unnecessary abstractions or dependencies.
 
 Do not introduce cloud dependencies into the local core.
 
-Do not transmit user environment information to external
-services.
+Do not transmit user environment information to external services.
 
 When uncertain, ask before making architectural changes.
 
-## 12. Resuming Development
+Repository documentation and actual implementation are the sources of truth.
+
+12. Resuming Development
 
 At the beginning of each new development session:
 
-1. Read PROJECT_CONTEXT.md.
-2. Read docs/PROJECT_ROADMAP.md.
-3. Review docs/DECISIONS.md.
-4. Inspect current Cargo workspace configuration.
-5. Check the Git working tree and recent commits.
-6. Identify the last completed milestone.
-7. Confirm the next outstanding task.
-8. Continue from the existing implementation.
+Read PROJECT_CONTEXT.md.
+Read docs/PROJECT_ROADMAP.md.
+Read docs/DECISIONS.md.
+Read docs/ARCHITECTURE.md.
+Read docs/PRIVACY.md.
+Inspect the current Cargo workspace configuration.
+Check the Git working tree and recent commits.
+Inspect relevant source files and tests.
+Identify the last completed milestone.
+Confirm the next outstanding task.
+Continue from the existing implementation.
 
 After each significant milestone, update:
-- PROJECT_CONTEXT.md
-- PROJECT_ROADMAP.md
-- CHANGELOG.md
-- DECISIONS.md when applicable
 
-## 13. Long-Term Vision
+PROJECT_CONTEXT.md
+docs/PROJECT_ROADMAP.md
+docs/CHANGELOG.md
+docs/DECISIONS.md when applicable
+
+Never assume previous conversation history is available.
+
+13. Long-Term Vision
 
 EvolveAI will eventually provide:
 
-- A mature Rust CLI.
-- A Tauri desktop application.
-- Automated model release monitoring.
-- Local model intelligence.
-- Personalized model recommendations.
-- Hardware-aware compatibility analysis.
-- Historical performance and release tracking.
-- A local model management system.
-- A privacy-first AI improvement workflow.
+A mature Rust CLI.
+A Tauri desktop application.
+Automated model release monitoring.
+Local model intelligence.
+Personalized model recommendations.
+Hardware-aware compatibility analysis.
+Historical performance and release tracking.
+A local model management system.
+Multiple inference runtime integrations.
+Cross-platform hardware intelligence.
+A privacy-first AI improvement workflow.
 
-The long-term goal is to help users continuously improve
-their local AI environments without surrendering control
-of their hardware information, preferences or data.
+The long-term goal is to help users continuously improve their local AI environments without surrendering control of their hardware information, preferences or data.
+
+EvolveAI should make the local AI ecosystem easier to understand, evaluate and improve while ensuring that users retain ownership and control of their AI environment.
