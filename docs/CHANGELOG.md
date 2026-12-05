@@ -7,6 +7,30 @@ The project is currently in early development.
 
 ## Unreleased
 
+### Added
+
+- Local hardware profiling.
+- CPU, memory and operating system detection.
+- Storage volume detection.
+- GPU enumeration using wgpu.
+- GPU vendor and device classification.
+- Graphics backend reporting.
+- GPU adapter deduplication across graphics backends.
+- Windows DXGI dedicated VRAM detection.
+- Structured GPU memory information.
+- Hardware profile serialization.
+- CLI hardware scan reporting.
+- Hardware detection unit tests.
+
+### Technical
+
+- Added wgpu for cross-platform graphics adapter enumeration.
+- Added Windows DXGI support for dedicated VRAM detection.
+- Preserved local-only hardware detection.
+- Added conservative GPU identity matching to avoid
+  assigning ambiguous VRAM information.
+
+
 ### Established
 - Rust workspace foundation.
 - Rust 2024 edition.

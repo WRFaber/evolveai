@@ -149,6 +149,37 @@ The desktop application must not duplicate business logic.
 
 ---
 
+## ADR-009: Modular GPU Detection and VRAM Reporting
+
+Date: 2026-12-04
+
+Status: Accepted
+
+Decision:
+
+Use wgpu for graphics adapter enumeration and platform-specific
+providers for GPU memory detection.
+
+Windows dedicated VRAM detection uses DXGI.
+
+Reasoning:
+
+- Cross-platform graphics adapter enumeration.
+- Avoid dependence on a single GPU manufacturer.
+- Access to native Windows dedicated video memory information.
+- Separation of adapter enumeration and memory detection.
+- Graceful handling of unavailable hardware information.
+
+Consequences:
+
+- GPU enumeration remains independent of VRAM detection.
+- Dedicated VRAM is represented as optional information.
+- Shared system memory must not be treated as dedicated VRAM.
+- Duplicate backend representations should not inflate
+  physical GPU counts.
+- Ambiguous GPU-to-memory matches must remain unresolved.
+- Linux and macOS require additional detection providers.
+
 ## Future Decisions
 
 Record future decisions here rather than allowing

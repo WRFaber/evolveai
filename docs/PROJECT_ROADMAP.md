@@ -30,41 +30,60 @@ Completion criteria:
 - Architecture documentation is current.
 - Privacy requirements are documented.
 
+
 ## PHASE 2 — Hardware Profiling
 
-Status: NOT STARTED
+Status: IN PROGRESS
 
 Crate: hardware
 
-Objectives:
+### Implemented
+
 - Operating system detection.
 - CPU identification.
-- Core and thread counts.
+- Logical and physical core counts.
 - Total system RAM.
 - Available system RAM.
 - Storage identification and available space.
 - GPU vendor identification.
 - GPU model identification.
-- VRAM detection.
-- Driver information where available.
-- CUDA and other accelerator capabilities.
+- GPU device classification.
+- Graphics backend identification.
+- GPU adapter deduplication across backends.
+- Windows dedicated VRAM detection using DXGI.
+- CLI hardware reporting.
+- Hardware profile serialization.
+- Unit tests.
+
+### Outstanding
+
+- Linux GPU and VRAM detection.
+- macOS GPU and unified memory detection.
+- Accelerator capability detection.
+- Improved GPU identity matching.
+- Additional cross-platform validation.
 
 Platform priorities:
+
 1. Windows
 2. Linux
 3. macOS
 
 GPU priorities:
+
 1. NVIDIA
 2. AMD
 3. Intel
 
 Completion criteria:
+
 - Structured hardware profile.
 - CLI hardware report.
 - Unit tests.
 - Graceful handling of unavailable information.
 - Verified offline operation.
+- Cross-platform hardware detection.
+
 
 ## PHASE 3 — Local Model and Runtime Discovery
 

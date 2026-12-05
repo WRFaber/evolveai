@@ -234,66 +234,98 @@ using locally cached information.
 
 See docs/PRIVACY.md.
 
+
 ## 8. Current Implementation Status
 
-Last confirmed development session:
+### Completed
 
-- Rust workspace exists.
-- Rust 2024 edition.
-- CLI package is named evolveai.
-- Shared library is named evolveai-core.
-- clap is configured.
-- Core and CLI workspace members are registered.
-- CLI commands are implemented as scaffolding.
+- Rust 2024 workspace established.
+- Modular crate structure registered.
+- CLI scaffold implemented.
+- Shared core library implemented.
+- Hardware profiling implemented.
+- CPU identification and logical/physical core counts.
+- Operating system and kernel information.
+- Total and available system RAM.
+- Storage volume identification and capacity.
+- GPU enumeration using wgpu.
+- GPU vendor and device identification.
+- Integrated, discrete, virtual and CPU adapter classification.
+- Graphics backend identification.
+- GPU adapter deduplication across different backends.
+- Windows DXGI dedicated VRAM detection.
+- Conservative GPU-to-memory matching.
+- Hardware profile serialization.
+- CLI hardware reporting.
+- Hardware unit tests.
 
-Confirmed commands:
+### Platform support
 
-evolveai info
-evolveai scan
-evolveai research
-evolveai recommend
+Windows:
+- CPU, memory, OS and storage detection.
+- GPU enumeration.
+- Dedicated VRAM detection through DXGI.
 
-The CLI help command works.
+Linux:
+- Hardware detection providers remain outstanding.
 
-The info command works.
+macOS:
+- Hardware detection providers remain outstanding.
+- Unified memory handling remains outstanding.
 
-Hardware scanning is not implemented.
+### Confirmed CLI commands
 
-Model discovery is not implemented.
+- evolveai info
+- evolveai scan
+- evolveai research
+- evolveai recommend
 
-Recommendations are not implemented.
+The scan command now reports local hardware information,
+including graphics adapters and dedicated VRAM where
+reliable information is available.
 
-Important:
-The remaining crate directories exist, but their Cargo
-workspace registration and implementation have not
-yet been verified.
+### Remaining implementation
 
-Do not assume planned functionality is implemented.
+- Linux GPU and VRAM detection.
+- macOS GPU and unified memory detection.
+- Accelerator capability detection.
+- Additional hardware validation.
+- Hardware profile persistence.
+- Local model inventory.
+- Runtime discovery.
+- Model compatibility analysis.
+- Personalized recommendations.
 
 ## 9. Current Development Milestone
 
-Milestone 1: Architecture and foundation.
+Milestone 2: Hardware Profiling.
 
-Objectives:
-- Establish documentation.
-- Confirm workspace structure.
-- Establish dependency boundaries.
-- Establish privacy requirements.
-- Ensure all registered crates compile.
+Status: IN PROGRESS.
 
-Next functional milestone:
+Completed functionality:
+- CPU and system memory detection.
+- Operating system detection.
+- Storage detection.
+- GPU enumeration.
+- GPU vendor and device classification.
+- Graphics backend identification.
+- Windows dedicated VRAM detection.
+- CLI hardware reporting.
 
-Milestone 2: Offline hardware profiling.
+Next outstanding tasks:
+1. Validate hardware detection across additional Windows
+   configurations.
+2. Improve GPU identity matching for multi-GPU systems.
+3. Investigate accelerator capabilities.
+4. Implement Linux GPU and memory detection.
+5. Implement macOS GPU and unified memory detection.
+6. Complete hardware profile validation.
 
-Initial objectives:
-- Detect operating system.
-- Detect CPU.
-- Detect system RAM.
-- Detect available storage.
-- Establish structured hardware profile.
-- Add GPU detection.
-- Support NVIDIA, AMD and Intel where practical.
-- Ensure zero network activity.
+The next major development phase is local model and
+runtime discovery, following completion of hardware
+profiling.
+
+Do not assume planned functionality is implemented.
 
 ## 10. Development Workflow
 

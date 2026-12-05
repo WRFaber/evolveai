@@ -11,3 +11,5 @@ path = "src/main.rs"
 [dependencies]
 clap.workspace = true
 evolveai-core = { path = "../../crates/core" }
+evolveai-hardware = { path = "../../crates/hardware" }
+tokio.workspace = true
