@@ -1,9 +1,22 @@
+
 [workspace]
 resolver = "2"
 members = [
     "apps/cli",
     "crates/core",
     "crates/hardware",
+    "crates/discovery",
+    "crates/research",
+    "crates/recommendations",
+    "crates/compatibility",
+    "crates/model_manager",
+    "crates/runtimes",
+    "crates/scheduler",
+    "crates/database",
+    "crates/reporting",
+    "providers/huggingface",
+    "providers/github",
+    "providers/ollama",
 ]
 
 [workspace.package]

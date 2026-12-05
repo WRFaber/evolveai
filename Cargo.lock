@@ -107,7 +107,59 @@ dependencies = [
 ]
 
 [[package]]
+name = "evolveai-compatibility"
+version = "0.1.0"
+
+[[package]]
 name = "evolveai-core"
+version = "0.1.0"
+
+[[package]]
+name = "evolveai-database"
+version = "0.1.0"
+
+[[package]]
+name = "evolveai-discovery"
+version = "0.1.0"
+
+[[package]]
+name = "evolveai-hardware"
+version = "0.1.0"
+
+[[package]]
+name = "evolveai-model-manager"
+version = "0.1.0"
+
+[[package]]
+name = "evolveai-provider-github"
+version = "0.1.0"
+
+[[package]]
+name = "evolveai-provider-huggingface"
+version = "0.1.0"
+
+[[package]]
+name = "evolveai-provider-ollama"
+version = "0.1.0"
+
+[[package]]
+name = "evolveai-recommendations"
+version = "0.1.0"
+
+[[package]]
+name = "evolveai-reporting"
+version = "0.1.0"
+
+[[package]]
+name = "evolveai-research"
+version = "0.1.0"
+
+[[package]]
+name = "evolveai-runtimes"
+version = "0.1.0"
+
+[[package]]
+name = "evolveai-scheduler"
 version = "0.1.0"
 
 [[package]]
