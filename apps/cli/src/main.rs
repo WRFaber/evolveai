@@ -1,6 +1,11 @@
 use clap::{Parser, Subcommand};
+
+use evolveai_discovery::{
+    DiscoveryFilters, DiscoverySort, RankingBasis, discover_models, rank_models, research_model,
+};
 use evolveai_hardware::HardwareProfile;
 use evolveai_model_manager::{format_model_size, list_ollama_models};
+use evolveai_research::{ResearchGoal, research_goal};
 use evolveai_runtimes::{detect_ollama, detect_ollama_executable, validate_endpoint};
 
 #[derive(Parser)]
@@ -29,8 +34,32 @@ enum Commands {
         endpoint: String,
     },
 
-    /// Discover new open-weight models
-    Research,
+    /// Discover public open-weight models
+    Research {
+        /// Maximum number of models to retrieve (1–100)
+        #[arg(long, default_value_t = 10)]
+        limit: usize,
+
+        /// Sort by recent updates or downloads
+        #[arg(long, default_value = "recent", value_parser = ["recent", "downloads"])]
+        sort: String,
+
+        /// Minimum download count
+        #[arg(long, default_value_t = 100)]
+        min_downloads: u64,
+
+        /// Minimum community likes
+        #[arg(long, default_value_t = 1)]
+        min_likes: u64,
+
+        /// Include models beyond text generation
+        #[arg(long)]
+        all_tasks: bool,
+
+        /// Research objective
+        #[arg(long, default_value = "general")]
+        goal: String,
+    },
 
     /// Generate personalized recommendations
     Recommend,
@@ -278,8 +307,210 @@ async fn main() {
             println!("No data transmitted.");
         }
 
-        Commands::Research => {
-            println!("Model discovery is not implemented yet.");
+        Commands::Research {
+            limit,
+            sort,
+            min_downloads,
+            min_likes,
+            all_tasks,
+            goal,
+        } => {
+            use evolveai_discovery::{DiscoveryFilters, DiscoverySort, discover_models};
+
+            println!();
+            println!("EvolveAI Model Research");
+            println!("=======================");
+            println!("Source: Hugging Face");
+            println!();
+
+            let sort_strategy = match sort.as_str() {
+                "downloads" => DiscoverySort::Downloads,
+                _ => DiscoverySort::Recent,
+            };
+
+            let filters = DiscoveryFilters {
+                minimum_downloads: min_downloads,
+                minimum_likes: min_likes,
+                text_generation_only: !all_tasks,
+            };
+
+            println!("Objective: {}", goal);
+            println!("Discovering performance evidence...");
+            println!();
+
+            let goal_profile = ResearchGoal::from_str(&goal);
+
+            match research_goal(goal_profile, 10).await {
+                Ok(report) => {
+                    println!("WEB RESEARCH RESULTS");
+                    println!("====================");
+
+                    if report.sources.is_empty() {
+                        println!("No external benchmark sources found.");
+                        println!("Continuing with Hugging Face discovery.");
+                    } else {
+                        for (index, source) in report.sources.iter().enumerate() {
+                            println!();
+                            println!("Source #{}", index + 1);
+                            println!("Provider: {}", source.provider);
+                            println!("Title: {}", source.title);
+                            println!("URL: {}", source.url);
+                            println!("Search: {}", source.query);
+                            println!("Evidence: {}", source.snippet);
+                        }
+
+                        println!();
+                        println!("Sources discovered: {}", report.sources.len());
+                    }
+                }
+                Err(error) => {
+                    eprintln!("Web research unavailable: {error}");
+                    eprintln!("Continuing without external benchmark evidence.");
+                }
+            }
+
+            println!();
+            println!("Starting Hugging Face model discovery...");
+            println!();
+
+            println!();
+
+            match discover_models(limit, sort_strategy, filters).await {
+                Ok(models) => {
+                    if models.is_empty() {
+                        println!("No models matched your discovery filters.");
+                        return;
+                    }
+
+                    let rankings = rank_models(&models, &[]);
+
+                    println!("Models discovered: {}", models.len());
+                    println!("Sort: {}", sort);
+                    println!("Minimum downloads: {}", min_downloads);
+                    println!("Minimum likes: {}", min_likes);
+                    println!("Text generation only: {}", !all_tasks);
+                    println!();
+
+                    for (index, ranking) in rankings.iter().enumerate() {
+                        let model = match models
+                            .iter()
+                            .find(|model| model.model_id == ranking.model_id)
+                        {
+                            Some(model) => model,
+                            None => continue,
+                        };
+
+                        println!("========================================");
+                        println!("RANK #{}", index + 1);
+                        println!("========================================");
+
+                        println!("Model: {}", model.model_id);
+                        println!("Repository: https://huggingface.co/{}", model.model_id);
+
+                        println!();
+                        println!("QUALITY");
+
+                        println!("Overall Score: {:.2}/100", ranking.overall_score);
+
+                        println!(
+                            "Ranking Basis: {}",
+                            match ranking.ranking_basis {
+                                RankingBasis::Benchmarked => "Benchmark-supported",
+                                RankingBasis::PopularityOnly => "Popularity-only",
+                            }
+                        );
+
+                        println!(
+                            "Benchmark Average: {}",
+                            ranking
+                                .benchmark_score
+                                .map(|score| format!("{:.2}/100", score))
+                                .unwrap_or_else(|| "Not available".to_string())
+                        );
+
+                        println!("Popularity Score: {:.2}/100", ranking.popularity_score);
+
+                        println!();
+                        println!("POPULARITY");
+
+                        println!(
+                            "Downloads: {}",
+                            model
+                                .downloads
+                                .map(|value| value.to_string())
+                                .unwrap_or_else(|| "Unknown".to_string())
+                        );
+
+                        println!(
+                            "Likes: {}",
+                            model
+                                .likes
+                                .map(|value| value.to_string())
+                                .unwrap_or_else(|| "Unknown".to_string())
+                        );
+
+                        println!();
+                        println!("MODEL INFORMATION");
+
+                        println!("Author: {}", model.author.as_deref().unwrap_or("Unknown"));
+
+                        println!(
+                            "Task: {}",
+                            model.pipeline_tag.as_deref().unwrap_or("Unknown")
+                        );
+
+                        println!(
+                            "Library: {}",
+                            model.library_name.as_deref().unwrap_or("Unknown")
+                        );
+
+                        println!(
+                            "Last Updated: {}",
+                            model.last_modified.as_deref().unwrap_or("Unknown")
+                        );
+
+                        println!();
+                        println!("BENCHMARK EVIDENCE");
+
+                        if ranking.benchmarks.is_empty() {
+                            println!("No normalized benchmark results available.");
+                        } else {
+                            for benchmark in &ranking.benchmarks {
+                                println!("Benchmark: {}", benchmark.benchmark_name);
+                                println!(
+                                    "Score: {:.2}/{:.2}",
+                                    benchmark.score, benchmark.max_score
+                                );
+                                println!("Source: {}", benchmark.source_url);
+                            }
+                        }
+
+                        match research_model(&model.model_id).await {
+                            Ok(research) => {
+                                if let Some(data) = research.benchmark_data {
+                                    println!();
+                                    println!("RAW BENCHMARK METADATA");
+                                    println!("{:#}", data);
+                                }
+                            }
+                            Err(error) => {
+                                println!("Additional research unavailable: {error}");
+                            }
+                        }
+
+                        println!();
+                    }
+
+                    println!("========================================");
+                    println!("Research completed.");
+                    println!("No models were downloaded or modified.");
+                }
+
+                Err(error) => {
+                    eprintln!("Model research failed: {error}");
+                    eprintln!("Check your internet connection and try again.");
+                }
+            }
         }
 
         Commands::Recommend => {
