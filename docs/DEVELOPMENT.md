@@ -1,164 +1,104 @@
+EvolveAI Development Guide
+1. Environment
+Windows
+PowerShell
+VS Code
+Rust 2024
+Cargo
+2. Build and Test
 
-# EvolveAI Development Guide
+From the repository root:
 
-## 1. Development Environment
-
-Primary environment:
-- Windows
-- PowerShell
-- VS Code
-- Rust
-- Cargo
-
-Rust edition: 2024.
-
-## 2. Initial Setup
-
-Clone the repository:
-
-git clone https://github.com/WRFaber/evolveai.git
-
-Enter the repository:
-
-cd evolveai
-
-Verify Rust:
-
-rustc --version
-cargo --version
-
-## 3. Workspace Commands
-
-Check the workspace:
-
+powershell
 cargo check --workspace
-
-Build:
-
 cargo build --workspace
-
-Run tests:
-
 cargo test --workspace
-
-Format:
-
 cargo fmt --all
-
-Lint:
-
 cargo clippy --workspace --all-targets --all-features
 
-Run CLI help:
-
+3. CLI Commands
+powershell
 cargo run -p evolveai -- --help
-
-Display application information:
-
 cargo run -p evolveai -- info
-
-Scan hardware:
-
 cargo run -p evolveai -- scan
+cargo run -p evolveai -- models
 
-Discover models:
 
-cargo run -p evolveai -- research
+Research and recommendation commands are under development.
 
-Generate recommendations:
+4. Development Priorities
 
-cargo run -p evolveai -- recommend
+The immediate MVP priorities are:
 
-## 4. Development Conventions
+Model discovery.
+Model research.
+Hardware compatibility.
+User goals and preferences.
+Personalized recommendations.
 
-- Prefer small, focused modules.
-- Keep public APIs documented.
-- Use structured error handling.
-- Avoid unnecessary dependencies.
-- Prefer deterministic tests.
-- Keep platform-specific functionality isolated.
-- Do not introduce network dependencies into local-only crates.
-- Avoid unnecessary breaking changes.
-- Maintain backward compatibility where practical.
+Avoid expanding database functionality, scheduled monitoring, reporting or desktop features until the core MVP workflow works.
 
-## 5. Implementation Workflow
+5. Implementation Workflow
 
-For every feature:
+For each milestone:
 
-1. Identify the responsible crate.
-2. Inspect existing implementation.
-3. Define the expected behavior.
-4. Identify dependencies.
-5. Implement the smallest useful increment.
-6. Add tests.
-7. Run cargo fmt.
-8. Run cargo check.
-9. Run cargo test.
-10. Run clippy.
-11. Update documentation.
-12. Commit the completed milestone.
-
-## 6. Git Workflow
-
-Recommended branch naming:
-
-feature/hardware-profiling
-feature/model-discovery
-feature/compatibility-engine
-feature/recommendations
+Inspect existing code.
+Identify the responsible crate.
+Define the smallest useful implementation.
+Add relevant tests.
+Run formatting and workspace checks.
+Run workspace tests.
+Review privacy implications.
+Update documentation.
+6. Coding Conventions
+Prefer small, focused modules.
+Use structured error handling.
+Document public APIs.
+Avoid unnecessary dependencies.
+Keep platform-specific functionality isolated.
+Use deterministic tests.
+Preserve existing crate responsibilities.
+Avoid premature abstractions.
+7. Privacy Requirements
+Never transmit hardware profiles.
+Never transmit installed model inventories.
+Never transmit user preferences.
+Retrieve public information only.
+Require explicit user action for online discovery.
+Keep evaluation and recommendations local.
+8. Git Workflow
 
 Use focused commits.
 
 Examples:
 
-feat: add local hardware profiling
-feat: add Hugging Face discovery
-feat: implement compatibility estimates
-docs: update project architecture
-fix: correct GPU memory detection
+text
+feat: implement Hugging Face discovery
+feat: normalize model metadata
+feat: add hardware compatibility evaluation
+feat: introduce user goal profiles
+feat: implement personalized recommendations
+docs: update MVP roadmap
 
-Do not commit secrets, API tokens, private model
-information or personal configuration.
 
-## 7. Testing Strategy
+Before committing:
 
-Unit tests:
-Test individual functions and domain logic.
+powershell
+git status
+cargo fmt --all
+cargo test --workspace
 
-Integration tests:
-Test interactions between crates.
 
-Provider tests:
-Use fixtures and mocked responses.
+Never commit API tokens, secrets or personal configuration.
 
-Privacy tests:
-Verify local-only modules do not perform network access.
+9. Documentation
 
-Platform tests:
-Validate Windows, Linux and macOS behavior where
-supported.
+After significant milestones, update:
 
-## 8. Documentation Requirements
+PROJECT_CONTEXT.md
+docs/PROJECT_ROADMAP.md
+docs/CHANGELOG.md
 
-After significant implementation:
+Update docs/DECISIONS.md when architectural decisions change.
 
-- Update PROJECT_CONTEXT.md.
-- Update PROJECT_ROADMAP.md.
-- Update CHANGELOG.md.
-- Record architectural changes in DECISIONS.md.
-
-Document actual functionality, not planned functionality
-as if it were complete.
-
-## 9. AI-Assisted Development
-
-Development may be assisted by ChatGPT or other AI
-tools.
-
-AI-generated code must be reviewed and tested locally.
-
-The repository documentation is the source of truth.
-
-Never assume an AI assistant remembers previous sessions.
-
-Always begin resumed work by reading PROJECT_CONTEXT.md.
+Documentation must describe implemented functionality accurately.

@@ -1,301 +1,155 @@
-
-# EvolveAI Architecture
-
-## 1. Architectural Philosophy
+EvolveAI Architecture
+1. Overview
 
 EvolveAI uses a modular Rust workspace.
 
-Each crate owns a clearly defined capability.
+The CLI is the initial application interface. A future Tauri desktop application will reuse the same Rust functionality.
 
-The CLI and future desktop application are interfaces
-to shared Rust functionality.
+The architecture separates:
 
-Local intelligence must not depend on online discovery.
+Local hardware and runtime detection.
+Local model inventory.
+Public model discovery.
+Model research.
+Compatibility evaluation.
+User preferences and recommendations.
 
-External integrations must remain isolated from the
-local evaluation engine.
+Online discovery must remain separate from local evaluation.
 
-## 2. High-Level Architecture
+2. Workspace Structure
+text
+apps/
+  cli/
 
-```text
-                    USER
-                     |
-          +----------+----------+
-          |                     |
-       CLI App             Tauri App
-          |                     |
-          +----------+----------+
-                     |
-                 CORE API
-                     |
-      +--------------+--------------+
-      |              |              |
-   Hardware       Database       Model Manager
-      |              |              |
-      +--------------+--------------+
-                     |
-              Compatibility
-                     |
-              Recommendations
-                     |
-                 Reporting
+crates/
+  core/
+  hardware/
+  discovery/
+  research/
+  recommendations/
+  compatibility/
+  model_manager/
+  runtimes/
+  scheduler/
+  database/
+  reporting/
 
-              ONLINE BOUNDARY
-                     |
-                 Discovery
-                     |
-                 Research
-                     |
-          +----------+----------+
-          |          |          |
-       Hugging    GitHub     Other
-       Face       Provider   Providers
-```
+providers/
+  huggingface/
+  github/
+  ollama/
 
-## 3. Crate Responsibilities
 
-### core
+Preserve this structure. Not every crate needs additional abstractions or functionality before the MVP.
 
-Owns:
-- Shared domain types.
-- Application configuration.
-- Common errors.
-- Shared interfaces.
-- Version information.
-- User preference definitions.
+3. Crate Responsibilities
+Crate	Responsibility
+core	Shared types, configuration and errors
+hardware	Local hardware detection
+discovery	Public model discovery
+research	Model metadata and intelligence
+compatibility	Hardware and runtime compatibility
+recommendations	Goal-based model evaluation
+model_manager	Installed model inventory
+runtimes	Local inference runtime integration
+scheduler	Future scheduled operations
+database	Future expanded local persistence
+reporting	Reports and structured output
 
-Must not:
-- Perform network requests.
-- Contain provider-specific implementations.
-- Depend on desktop UI frameworks.
+Providers:
 
-### hardware
+huggingface: Public Hugging Face information.
+github: Public GitHub information.
+ollama: Local Ollama integration.
+4. Data Flow
 
-Owns:
-- CPU detection.
-- GPU detection.
-- RAM detection.
-- Storage information.
-- Operating system information.
-- Hardware profile generation.
+The intended MVP workflow:
 
-Must not:
-- Upload hardware information.
-- Require an internet connection.
+text
+Public Model Sources
+        |
+    Discovery
+        |
+     Research
+        |
+        +----------------+
+        |                |
+   Hardware Profile  Installed Models
+        |                |
+        +-------+--------+
+                |
+          Compatibility
+                |
+         User Preferences
+                |
+         Recommendations
+                |
+               CLI
 
-### discovery
 
-Owns:
-- Release discovery coordination.
-- Provider orchestration.
-- Incremental discovery.
-- Release deduplication.
+Public information is retrieved externally. Hardware assessment, compatibility calculations and personalized recommendations remain local.
 
-Online access must be explicit.
-
-### research
-
-Owns:
-- Model metadata enrichment.
-- Architecture identification.
-- Benchmark information.
-- Licensing information.
-- Capability analysis.
-- Metadata provenance.
-
-### compatibility
-
-Owns:
-- Model memory estimation.
-- Hardware compatibility.
-- Quantization evaluation.
-- Runtime compatibility.
-- Context-length considerations.
-
-### recommendations
-
-Owns:
-- Goal-based model ranking.
-- Upgrade opportunity evaluation.
-- Model comparisons.
-- Recommendation explanations.
-
-### model_manager
-
-Owns:
-- Local model inventory.
-- Model metadata association.
-- Model lifecycle information.
-- Local model organization.
-
-Avoid destructive operations without explicit user approval.
-
-### runtimes
-
-Owns:
-- Local inference runtime integrations.
-- Runtime capability detection.
-- Runtime availability.
-- Runtime configuration inspection.
-
-### scheduler
-
-Owns:
-- Monitoring schedules.
-- Task execution coordination.
-- Execution history.
-- Retry policies.
-- Missed-run recovery.
-
-The scheduler must distinguish local tasks from
-network-enabled discovery tasks.
-
-### database
-
-Owns:
-- SQLite or selected persistence engine.
-- Schema migrations.
-- Local data access.
-- Historical records.
-- Data retention.
-
-### reporting
-
-Owns:
-- Report generation.
-- Comparisons.
-- JSON exports.
-- Human-readable summaries.
-
-## 4. Provider Separation
-
-Providers are integrations, not the core intelligence.
-
-Initial providers:
-
-providers/huggingface
-providers/github
-providers/ollama
-
-Hugging Face:
-Public model repositories and metadata.
-
-GitHub:
-Public releases, repository information and metadata.
-
-Ollama:
-Local runtime and installed model information.
-
-Provider implementations must not directly modify
-the hardware profile or user preference database.
-
-## 5. Dependency Principles
-
-Preferred dependency direction:
-
-- CLI depends on application-facing crates.
-- Desktop application depends on shared Rust APIs.
-- Hardware provides structured hardware profiles.
-- Model manager provides local model inventory.
-- Compatibility consumes hardware and model profiles.
-- Recommendations consumes compatibility results,
-  research data and local preferences.
-- Discovery retrieves public information.
-- Research enriches discovered model metadata.
-- Database provides persistence interfaces.
-
+5. Dependency Principles
+Keep shared domain types in core.
+Keep provider-specific logic in provider crates.
+Keep network operations out of hardware and compatibility.
+Keep recommendations independent of provider implementations.
 Avoid circular dependencies.
+Avoid unnecessary persistence abstractions.
+Prefer direct, testable interfaces.
 
-Avoid making core depend on discovery.
+The CLI coordinates application functionality rather than duplicating business logic.
 
-Avoid making compatibility perform network requests.
+6. Persistence Strategy
 
-Avoid provider-specific logic inside recommendation code.
+A minimal database foundation exists.
 
-## 6. Shared Data Models
+Expanded persistence is deferred until required by actual functionality.
 
-Plan for standardized domain types:
+For the MVP:
 
-HardwareProfile
-GpuProfile
-CpuProfile
-MemoryProfile
-StorageProfile
+Prefer in-memory model processing.
+Use simple local configuration for user preferences.
+Avoid extensive database repositories.
+Do not introduce historical tracking prematurely.
 
-ModelProfile
-ModelRelease
-ModelArchitecture
-ModelQuantization
-ModelLicense
-ModelBenchmark
+The existing database crate and schema should be preserved.
 
-RuntimeProfile
-InstalledModel
+7. Execution Modes
 
-CompatibilityResult
-Recommendation
-UserGoalProfile
-DiscoveryResult
-MonitoringSchedule
+Local operations
 
-All domain types should be reusable by the CLI and
-future Tauri application.
+Hardware scanning.
+Runtime detection.
+Installed model inventory.
+Compatibility evaluation.
+Recommendations.
 
-## 7. Execution Modes
+On-demand discovery
 
-### Offline mode
+Explicitly initiated by the user.
+Retrieves public model information only.
+Does not transmit personal environment information.
 
-Uses:
-- Hardware detection.
-- Local model inventory.
-- Local database.
-- Cached metadata.
-- Compatibility engine.
-- Recommendation engine.
+Future scheduled discovery
 
-No network access.
+Disabled by default.
+Requires explicit authorization.
+8. Future Desktop Application
 
-### On-demand discovery
+Tauri is the intended desktop framework.
 
-The user explicitly requests online discovery.
+The desktop application must reuse Rust functionality rather than reimplement hardware detection, compatibility or recommendation logic.
 
-Only public model information is retrieved.
+Desktop development follows the working CLI MVP.
 
-No personal environment information is transmitted.
+9. Architectural Change Policy
 
-### Scheduled discovery
+Before introducing significant dependencies or abstractions:
 
-The user explicitly enables scheduled online checks.
+Explain the requirement.
+Consider simpler alternatives.
+Assess maintenance and privacy implications.
+Record significant decisions in DECISIONS.md.
 
-Discovery runs through the scheduler.
-
-Results are saved locally and evaluated locally.
-
-### Manual evaluation
-
-The user can evaluate cached or imported model
-metadata without internet access.
-
-## 8. Desktop Strategy
-
-Use Tauri for the future desktop application.
-
-Rust remains responsible for business logic.
-
-The desktop frontend must not reimplement hardware
-detection, compatibility or recommendation logic.
-
-Keep CLI and desktop application functionality aligned.
-
-## 9. Architectural Change Policy
-
-Significant changes must be recorded in DECISIONS.md.
-
-Before introducing a dependency:
-- Explain why it is needed.
-- Consider alternatives.
-- Evaluate maintenance requirements.
-- Evaluate privacy implications.
-- Evaluate platform support.
-
-Prefer simple, testable implementations.
+Prefer the smallest implementation that solves the current problem.

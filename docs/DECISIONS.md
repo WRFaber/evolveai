@@ -1,187 +1,118 @@
+EvolveAI Architectural Decisions
 
-# EvolveAI Architectural Decision Records
+This document records accepted and proposed architectural decisions.
 
-This document records important architectural decisions.
-
-New decisions should include:
-- Date
-- Decision
-- Reasoning
-- Alternatives considered
-- Consequences
-
----
-
-## ADR-001: Rust as Primary Language
+ADR-001: Rust
 
 Status: Accepted
 
-Decision:
-Use Rust as the primary language for EvolveAI.
+Rust is the primary language for performance, memory safety and cross-platform support.
 
-Reasoning:
-- Performance.
-- Memory safety.
-- Cross-platform support.
-- Strong systems programming ecosystem.
-- Shared business logic across CLI and desktop.
+Tauri is the intended future desktop framework.
 
-Future desktop application:
-Tauri.
-
----
-
-## ADR-002: Modular Cargo Workspace
+ADR-002: Modular Cargo Workspace
 
 Status: Accepted
 
-Decision:
-Use independently maintained Rust crates for major
-application capabilities.
+Major capabilities are separated into Rust crates.
 
-Reasoning:
-- Separation of responsibilities.
-- Testability.
-- Reusability.
-- Maintainability.
-- Shared functionality.
+Preserve the existing workspace structure and responsibilities.
 
-The existing directory structure should be preserved.
-
----
-
-## ADR-003: Local-First Privacy Architecture
+ADR-003: Local-First Privacy
 
 Status: Accepted
 
-Decision:
-All personal environment information and personalized
-evaluation must remain local.
+Hardware information, installed models, preferences and personalized evaluation must remain local.
 
-Reasoning:
-User privacy and control are foundational product
-requirements.
+External services may provide public model information only.
 
-Online discovery may retrieve public information but
-must never transmit personal user data.
-
----
-
-## ADR-004: Separate Discovery from Evaluation
+ADR-004: Separate Discovery from Evaluation
 
 Status: Accepted
 
-Decision:
-Online discovery and local model evaluation must be
-independent capabilities.
+Online discovery must remain independent of local hardware assessment, compatibility and recommendations.
 
-Reasoning:
-The application must remain useful offline.
+This allows local functionality to operate without internet access.
 
-Consequences:
-- Discovery can be unavailable without breaking
-  compatibility analysis.
-- Cached metadata can be evaluated locally.
-- Personal recommendations remain local.
-
----
-
-## ADR-005: CLI Before Desktop
+ADR-005: CLI Before Desktop
 
 Status: Accepted
 
-Decision:
-Develop the CLI before the Tauri desktop application.
+Develop and validate the Rust CLI before introducing the Tauri desktop application.
 
-Reasoning:
-- Faster iteration.
-- Easier testing.
-- Less UI complexity.
-- Shared core functionality can mature first.
-
----
-
-## ADR-006: Scheduled and On-Demand Monitoring
+ADR-006: Opt-In Monitoring
 
 Status: Accepted
 
-Decision:
-Support both manual model discovery and configurable
-scheduled discovery.
+On-demand discovery and future scheduled discovery are supported product objectives.
 
-Reasoning:
-The product should continuously identify meaningful
-changes in the open-weight ecosystem.
+Scheduled network access must be explicitly enabled.
 
-Scheduled network discovery must be opt-in.
-
----
-
-## ADR-007: Local Persistence
+ADR-007: SQLite and Local Persistence
 
 Status: Proposed
 
-Decision:
-Evaluate SQLite as the initial local database.
+SQLite was selected as the initial database candidate.
 
-Reasoning:
-- Embedded database.
-- No server requirement.
-- Suitable for local history and metadata.
-- Works offline.
+A minimal database foundation has been implemented and tested.
 
-Final selection should be confirmed before implementation.
+Expanded persistence is deferred until required by MVP functionality.
 
----
+Do not introduce unnecessary database abstractions or historical tracking prematurely.
 
-## ADR-008: Tauri Desktop Application
+ADR-008: Tauri Desktop Application
 
 Status: Accepted
 
-Decision:
 Use Tauri for the future desktop application.
 
-Reasoning:
-Reuse Rust functionality while providing a native
-desktop experience.
+Reuse existing Rust business logic.
 
-The desktop application must not duplicate business logic.
-
----
-
-## ADR-009: Modular GPU Detection and VRAM Reporting
+ADR-009: GPU Detection and VRAM Reporting
 
 Date: 2026-12-04
 
 Status: Accepted
 
-Decision:
-
-Use wgpu for graphics adapter enumeration and platform-specific
-providers for GPU memory detection.
+Use wgpu for graphics adapter enumeration and platform-specific APIs for memory detection.
 
 Windows dedicated VRAM detection uses DXGI.
 
+Important constraints:
+
+Do not treat shared system memory as dedicated VRAM.
+Represent unavailable information explicitly.
+Avoid ambiguous GPU-to-memory assignments.
+Deduplicate physical GPUs across graphics backends.
+ADR-010: MVP-First Development Strategy
+
+Date: 2026-12-05
+
+Status: Accepted
+
+Prioritize delivering the model intelligence and recommendation workflow over expanding infrastructure.
+
+Implementation sequence:
+
+Model discovery.
+Model research.
+Hardware compatibility.
+User goals and preferences.
+Personalized recommendations.
+
 Reasoning:
 
-- Cross-platform graphics adapter enumeration.
-- Avoid dependence on a single GPU manufacturer.
-- Access to native Windows dedicated video memory information.
-- Separation of adapter enumeration and memory detection.
-- Graceful handling of unavailable hardware information.
+EvolveAI's primary value is helping users discover and evaluate meaningful improvements to their local AI environment.
+
+Expanded database functionality, scheduling, reporting and desktop development do not need to precede this capability.
 
 Consequences:
 
-- GPU enumeration remains independent of VRAM detection.
-- Dedicated VRAM is represented as optional information.
-- Shared system memory must not be treated as dedicated VRAM.
-- Duplicate backend representations should not inflate
-  physical GPU counts.
-- Ambiguous GPU-to-memory matches must remain unresolved.
-- Linux and macOS require additional detection providers.
+Preserve the existing database foundation.
+Prefer in-memory processing where sufficient.
+Use simple local configuration for preferences.
+Defer extensive persistence until needed.
+Avoid unnecessary dependencies and abstractions.
+Future Decisions
 
-## Future Decisions
-
-Record future decisions here rather than allowing
-important architectural choices to disappear into
-conversation history.
+Record significant architectural changes here, including the date, status, reasoning and consequences.

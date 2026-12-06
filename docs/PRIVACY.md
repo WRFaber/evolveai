@@ -1,183 +1,103 @@
+EvolveAI Privacy Policy
+1. Commitment
 
-# EvolveAI Privacy and Security Policy
+EvolveAI is a local-first application.
 
-## 1. Privacy Commitment
+Personal system information and personalized evaluations must never be uploaded to external services.
 
-EvolveAI is designed as a local-first application.
+No telemetry, analytics or automatic cloud synchronization.
 
-User information belongs to the user.
+2. Information That Must Remain Local
+CPU and GPU specifications.
+RAM and storage information.
+Installed model inventories.
+Model storage locations.
+Runtime configurations.
+User goals and preferences.
+Compatibility results.
+Recommendation history.
+Local benchmarking results.
+3. Permitted Network Operations
 
-The application must never upload personal system
-information, model inventories, preferences, or
-evaluation results to external services.
-
-## 2. Information That Must Remain Local
-
-The following information must never be transmitted:
-
-- CPU specifications.
-- GPU specifications.
-- VRAM information.
-- System RAM.
-- Storage information.
-- Installed model inventories.
-- Model storage locations.
-- Runtime configurations.
-- User goals.
-- User preferences.
-- Evaluation results.
-- Recommendation history.
-- Local benchmarking results.
-
-This restriction applies to all providers and application
-interfaces.
-
-## 3. Permitted Online Operations
-
-EvolveAI may retrieve publicly available information
-from external sources when the user explicitly initiates
-discovery or enables scheduled discovery.
+EvolveAI may retrieve public information when the user explicitly initiates discovery or enables scheduled discovery.
 
 Examples:
 
-- Public Hugging Face model metadata.
-- Public GitHub release information.
-- Public benchmark information.
-- Public licensing information.
+Hugging Face model information.
+GitHub releases.
+Public licensing information.
+Public benchmark information.
 
-Public information requests must not include personal
-hardware information or user-specific configuration.
+Requests must not include personal hardware information, installed models or user preferences.
 
-## 4. Network Access Requirements
+4. Network Restrictions
+No telemetry.
+No analytics.
+No remote user profiling.
+No automatic synchronization.
+No hidden provider communications.
+No background network access without authorization.
+No automatic transmission of diagnostic information.
 
-- No telemetry.
-- No analytics.
-- No automatic cloud synchronization.
-- No remote user profiling.
-- No background network requests without authorization.
-- No automatic upload of diagnostic information.
-- No hidden provider communications.
+Network-enabled functionality must be documented and transparent.
 
-Every network-enabled capability must be documented.
+5. Offline Functionality
 
-Scheduled online discovery must be separately configurable
-from offline scheduled evaluation.
+The following must remain usable offline:
 
-## 5. Offline Operation
+Hardware detection.
+Local runtime detection.
+Installed model inventory.
+Compatibility evaluation using available metadata.
+Recommendation generation using available information.
+Local configuration and persistence.
 
-The following capabilities must work offline:
+Missing online information must not prevent local operations.
 
-- Hardware scanning.
-- Local model inventory.
-- Local runtime discovery.
-- Hardware compatibility assessment using available
-  metadata.
-- Recommendation generation using cached information.
-- Report generation.
-- Database access.
-- Configuration management.
+6. Provider Separation
 
-Missing online metadata must not prevent local operations.
+External providers retrieve public information only.
 
-## 6. Network Isolation
+They must never receive:
 
-The architecture must keep network access out of:
+Hardware profiles.
+Installed model inventories.
+User preferences.
+Compatibility results.
+Recommendation results.
+Personal configuration.
 
-- core
-- hardware
-- compatibility
-- recommendations
-- reporting
+Keep network operations isolated from hardware, compatibility and recommendation logic.
 
-Online integrations belong in discovery and provider
-implementations.
+7. Data Storage
 
-Local evaluation must not require network access.
+Personal information is stored locally.
 
-## 7. Data Storage
+Persistence should be introduced only where required.
 
-User data must be stored locally.
+Database files and configuration should remain under the user's control.
 
-Use a local database for:
-- Hardware profiles.
-- Model metadata.
-- Release history.
-- User preferences.
-- Recommendations.
-- Monitoring history.
+No remote storage dependencies or automatic synchronization.
 
-Do not introduce remote storage dependencies.
+8. Security
+Treat external responses as untrusted input.
+Validate downloaded metadata.
+Never automatically execute downloaded code.
+Never automatically install or download models.
+Validate filesystem paths and runtime endpoints.
+Use safe database access patterns.
+Review dependencies for security and privacy implications.
 
-Database files should have appropriate filesystem
-permissions.
+Model installation, downloads and deletion require explicit user approval.
 
-Sensitive configuration should not be stored in plaintext.
+9. Privacy Acceptance Criteria
 
-## 8. Transparency
+A feature must:
 
-Users must be able to determine:
+Respect local-only data requirements.
+Clearly identify network operations.
+Require authorization for online discovery.
+Avoid transmitting personal user information.
+Preserve offline functionality wherever applicable.
 
-- Whether discovery is enabled.
-- When the last online check occurred.
-- Which provider was contacted.
-- What public information was requested.
-- Where local data is stored.
-- Whether scheduled monitoring is enabled.
-
-Network operations should be visible in logs.
-
-Logs must not expose sensitive user information.
-
-## 9. Third-Party Provider Restrictions
-
-Providers must not receive:
-- Hardware profiles.
-- Installed model inventories.
-- User goals.
-- Recommendation results.
-- Local benchmark results.
-- Personal configuration.
-
-Do not introduce automatic provider authentication
-unless the feature requires it and the user authorizes it.
-
-Public discovery should work without personal API tokens
-where practical.
-
-## 10. Security Requirements
-
-- Validate downloaded metadata.
-- Treat provider responses as untrusted input.
-- Avoid executing downloaded code.
-- Do not automatically execute model repository scripts.
-- Avoid arbitrary shell command execution.
-- Validate filesystem paths.
-- Use safe database access patterns.
-- Keep dependencies maintained.
-- Review dependencies for security and privacy concerns.
-
-Model downloads and runtime installation must require
-explicit user approval.
-
-## 11. Privacy Testing
-
-Tests should verify:
-
-- Hardware scanning makes no network requests.
-- Compatibility evaluation makes no network requests.
-- Recommendations make no network requests.
-- Local database operations make no network requests.
-- Discovery cannot access personal profile data.
-- Scheduled discovery is disabled by default.
-- Network failures do not break offline functionality.
-
-## 12. Privacy Acceptance Criteria
-
-No release is considered privacy-compliant unless:
-
-- Local assessment works offline.
-- No telemetry exists.
-- No user information is uploaded.
-- Network operations are documented.
-- Scheduled online access is opt-in.
-- Local data remains under user control.
+Privacy is an architectural requirement, not an optional feature.

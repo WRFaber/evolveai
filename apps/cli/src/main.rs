@@ -55,6 +55,17 @@ async fn main() {
         Commands::Scan => {
             let profile = HardwareProfile::detect_all().await;
 
+            match evolveai_database::Database::open_default() {
+                Ok(database) => match database.save_hardware_profile(&profile) {
+                    Ok(id) => println!("Hardware profile saved locally (ID: {id})."),
+                    Err(error) => {
+                        eprintln!("Warning: Could not save hardware profile: {error}");
+                    }
+                },
+                Err(error) => {
+                    eprintln!("Warning: Could not open local database: {error}");
+                }
+            };
             println!();
             println!("EvolveAI Hardware Scan");
             println!("======================");

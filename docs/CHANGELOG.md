@@ -1,54 +1,52 @@
-
-# Changelog
+EvolveAI Changelog
 
 All notable project changes are recorded here.
 
-The project is currently in early development.
+Unreleased
+Added
+Windows-first hardware profiling.
+CPU, RAM and storage detection.
+GPU enumeration and classification using wgpu.
+Windows dedicated VRAM detection using DXGI.
+GPU deduplication and conservative memory matching.
+Structured hardware profiles and CLI reporting.
+Local Ollama runtime detection.
+Configurable local Ollama endpoint.
+Windows Ollama executable detection.
+Local model inventory through /api/tags.
+Model metadata extraction, including format, family, parameter size and quantization.
+Human-readable model size formatting.
+Initial local database schema and initialization.
+Database schema version handling.
+Hardware, database and runtime tests.
+Ollama HTTP integration tests.
+Architecture
+Established Rust 2024 workspace.
+Established modular crate structure.
+Added shared core library.
+Established CLI-first development.
+Established local-first privacy architecture.
+Established provider separation.
+Established Windows-first implementation strategy.
+Security and Privacy
+Restricted Ollama endpoints to localhost and loopback addresses.
+Rejected endpoint credentials, query parameters and fragments.
+Kept hardware profiling and model inventory local.
+No automatic model downloads, installations or deletions.
+No telemetry or user-data uploads.
+Development Direction
+Prioritized model discovery, research, compatibility and user preferences.
+Deferred expanded database functionality.
+Deferred scheduled monitoring and historical tracking.
+Deferred advanced reporting and desktop development.
+Established the MVP-first implementation sequence.
+Upcoming
+Hugging Face model discovery.
+GitHub model information integration.
+Model metadata enrichment.
+Licensing and benchmark research.
+Hardware compatibility evaluation.
+User goals and preferences.
+Personalized model recommendations.
 
-## Unreleased
-
-### Added
-
-- Windows-first local hardware profiling, including CPU, memory, storage and GPU information.
-- GPU adapter classification and VRAM reporting where available.
-- Local Ollama runtime detection through its version API.
-- Local Ollama executable detection on Windows and through system PATH.
-- Configurable Ollama API endpoint.
-- Local model inventory using the Ollama /api/tags endpoint.
-- Model metadata extraction, including format, family, parameter size and quantization.
-- Human-readable model size formatting.
-- HTTP integration tests covering model inventory, empty inventories, unsuccessful responses and invalid JSON.
-
-### Technical
-
-- Added wgpu for cross-platform graphics adapter enumeration.
-- Added Windows DXGI support for dedicated VRAM detection.
-- Preserved local-only hardware detection.
-- Added conservative GPU identity matching to avoid
-  assigning ambiguous VRAM information.
-
-
-### Established
-- Rust workspace foundation.
-- Rust 2024 edition.
-- CLI application scaffold.
-- Shared evolveai-core library.
-- clap command structure.
-- Initial application metadata.
-- CLI commands: info, scan, research, recommend.
-- Initial modular crate directory structure.
-- Privacy-first product direction.
-- Long-term Tauri desktop direction.
-- Project documentation and handoff structure.
-
-### Planned
-- Complete workspace registration.
-- Offline hardware profiling.
-- Local model inventory.
-- Local database.
-- Online model discovery.
-- Model research.
-- Compatibility analysis.
-- Personalized recommendations.
-- Scheduled monitoring.
-- Reporting.
+These items are planned and are not yet implemented.
