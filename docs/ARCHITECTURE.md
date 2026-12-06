@@ -1,155 +1,148 @@
-EvolveAI Architecture
-1. Overview
+﻿# EvolveAI System Architecture
 
-EvolveAI uses a modular Rust workspace.
+## Vision
 
-The CLI is the initial application interface. A future Tauri desktop application will reuse the same Rust functionality.
+EvolveAI is a modular, locally operated AI ecosystem designed to work
+symbiotically with locally installed language models.
 
-The architecture separates:
+Rather than functioning as a standalone chatbot, EvolveAI provides
+tools, information, orchestration, and controlled execution capabilities
+to the active local LLM.
 
-Local hardware and runtime detection.
-Local model inventory.
-Public model discovery.
-Model research.
-Compatibility evaluation.
-User preferences and recommendations.
+The LLM provides reasoning and interpretation.
+EvolveAI provides capabilities and execution.
 
-Online discovery must remain separate from local evaluation.
+## Core Principles
 
-2. Workspace Structure
-text
-apps/
-  cli/
+1. Local-first operation.
+2. Model independence.
+3. Modular Rust architecture.
+4. Tool-driven intelligence.
+5. Human-controlled modifications.
+6. Transparent decision-making.
+7. Persistent system knowledge.
+8. Incremental self-improvement.
 
-crates/
-  core/
-  hardware/
-  discovery/
-  research/
-  recommendations/
-  compatibility/
-  model_manager/
-  runtimes/
-  scheduler/
-  database/
-  reporting/
+## High-Level Architecture
 
-providers/
-  huggingface/
-  github/
-  ollama/
+User Interface
+    |
+    v
+Application Controller
+    |
+    v
+Agent Orchestrator
+    |
+    +---- LLM Provider
+    |       |
+    |       +---- Ollama
+    |       +---- Future providers
+    |
+    +---- Tool Registry
+    |       |
+    |       +---- Hardware Discovery
+    |       +---- Model Discovery
+    |       +---- Model Inventory
+    |       +---- Web Research
+    |       +---- System Diagnostics
+    |       +---- Improvement Planning
+    |
+    +---- Memory and Knowledge
+    |
+    +---- Improvement Planner
+    |
+    +---- Approval and Execution
+            |
+            +---- Model Downloads
+            +---- Configuration Changes
+            +---- Repository Updates
 
+## Major Components
 
-Preserve this structure. Not every crate needs additional abstractions or functionality before the MVP.
+### LLM Provider
 
-3. Crate Responsibilities
-Crate	Responsibility
-core	Shared types, configuration and errors
-hardware	Local hardware detection
-discovery	Public model discovery
-research	Model metadata and intelligence
-compatibility	Hardware and runtime compatibility
-recommendations	Goal-based model evaluation
-model_manager	Installed model inventory
-runtimes	Local inference runtime integration
-scheduler	Future scheduled operations
-database	Future expanded local persistence
-reporting	Reports and structured output
+Communicates with the currently configured local language model.
 
-Providers:
+The provider should support:
+- Model identification.
+- Chat completion.
+- Conversation history.
+- Tool definitions.
+- Tool-call responses.
+- Streaming responses where supported.
 
-huggingface: Public Hugging Face information.
-github: Public GitHub information.
-ollama: Local Ollama integration.
-4. Data Flow
+Ollama is the initial implementation.
 
-The intended MVP workflow:
+### Agent Orchestrator
 
-text
-Public Model Sources
-        |
-    Discovery
-        |
-     Research
-        |
-        +----------------+
-        |                |
-   Hardware Profile  Installed Models
-        |                |
-        +-------+--------+
-                |
-          Compatibility
-                |
-         User Preferences
-                |
-         Recommendations
-                |
-               CLI
+Coordinates the interaction between the LLM and available tools.
 
+Responsibilities:
+- Construct prompts.
+- Supply tool definitions.
+- Process model responses.
+- Validate requested tool calls.
+- Execute approved tools.
+- Return results to the LLM.
+- Maintain conversation state.
+- Enforce execution limits.
 
-Public information is retrieved externally. Hardware assessment, compatibility calculations and personalized recommendations remain local.
+### Tool Registry
 
-5. Dependency Principles
-Keep shared domain types in core.
-Keep provider-specific logic in provider crates.
-Keep network operations out of hardware and compatibility.
-Keep recommendations independent of provider implementations.
-Avoid circular dependencies.
-Avoid unnecessary persistence abstractions.
-Prefer direct, testable interfaces.
+Provides a consistent interface for registering Rust capabilities.
 
-The CLI coordinates application functionality rather than duplicating business logic.
+Tools should expose:
+- Unique identifier.
+- Description.
+- Input schema.
+- Execution handler.
+- Permission requirements.
+- Result format.
 
-6. Persistence Strategy
+### Memory System
 
-A minimal database foundation exists.
+Maintains persistent information about:
+- Hardware.
+- Installed models.
+- Model capabilities.
+- Previous recommendations.
+- Research results.
+- Approved changes.
+- System configuration.
+- Improvement history.
 
-Expanded persistence is deferred until required by actual functionality.
+### Improvement Planner
 
-For the MVP:
+Converts LLM analysis into structured proposals.
 
-Prefer in-memory model processing.
-Use simple local configuration for user preferences.
-Avoid extensive database repositories.
-Do not introduce historical tracking prematurely.
+A proposal should contain:
+- Identified opportunity.
+- Supporting evidence.
+- Expected benefit.
+- Resource requirements.
+- Risks.
+- Proposed changes.
+- Validation strategy.
+- Rollback strategy.
 
-The existing database crate and schema should be preserved.
+### Execution Manager
 
-7. Execution Modes
+Responsible for carrying out approved changes.
 
-Local operations
+The LLM must not directly modify the filesystem or execute arbitrary
+commands without passing through controlled execution interfaces.
 
-Hardware scanning.
-Runtime detection.
-Installed model inventory.
-Compatibility evaluation.
-Recommendations.
+## Design Philosophy
 
-On-demand discovery
+EvolveAI should not depend on one particular model.
 
-Explicitly initiated by the user.
-Retrieves public model information only.
-Does not transmit personal environment information.
+The active model should be replaceable without rewriting the application.
 
-Future scheduled discovery
+Different models may eventually perform different roles:
+- General reasoning.
+- Coding assistance.
+- Research analysis.
+- Model evaluation.
+- Routine classification.
 
-Disabled by default.
-Requires explicit authorization.
-8. Future Desktop Application
-
-Tauri is the intended desktop framework.
-
-The desktop application must reuse Rust functionality rather than reimplement hardware detection, compatibility or recommendation logic.
-
-Desktop development follows the working CLI MVP.
-
-9. Architectural Change Policy
-
-Before introducing significant dependencies or abstractions:
-
-Explain the requirement.
-Consider simpler alternatives.
-Assess maintenance and privacy implications.
-Record significant decisions in DECISIONS.md.
-
-Prefer the smallest implementation that solves the current problem.
+The system should remain useful even when the LLM is unavailable.
