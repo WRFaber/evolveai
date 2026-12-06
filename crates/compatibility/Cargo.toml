@@ -1,7 +1,9 @@
-﻿[package]
+﻿
+[package]
 name = "evolveai-compatibility"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
+evolveai-hardware = { path = "../hardware" }

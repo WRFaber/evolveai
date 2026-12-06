@@ -1,7 +1,12 @@
-﻿[package]
+﻿
+[package]
 name = "evolveai-recommendations"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
+evolveai-compatibility = { path = "../compatibility" }
+evolveai-hardware = { path = "../hardware" }
+evolveai-model-manager = { path = "../model_manager" }
+evolveai-discovery = { path = "../discovery" }

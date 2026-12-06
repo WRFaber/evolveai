@@ -405,11 +405,13 @@ name = "evolveai"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "evolveai-compatibility",
  "evolveai-core",
  "evolveai-database",
  "evolveai-discovery",
  "evolveai-hardware",
  "evolveai-model-manager",
+ "evolveai-recommendations",
  "evolveai-research",
  "evolveai-runtimes",
  "tokio",
@@ -418,6 +420,9 @@ dependencies = [
 [[package]]
 name = "evolveai-compatibility"
 version = "0.1.0"
+dependencies = [
+ "evolveai-hardware",
+]
 
 [[package]]
 name = "evolveai-core"
@@ -484,6 +489,12 @@ version = "0.1.0"
 [[package]]
 name = "evolveai-recommendations"
 version = "0.1.0"
+dependencies = [
+ "evolveai-compatibility",
+ "evolveai-discovery",
+ "evolveai-hardware",
+ "evolveai-model-manager",
+]
 
 [[package]]
 name = "evolveai-reporting"

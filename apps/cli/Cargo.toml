@@ -19,3 +19,5 @@ tokio.workspace = true
 evolveai-database = { path = "../../crates/database" }
 evolveai-discovery = { path = "../../crates/discovery" }
 evolveai-research = { path = "../../crates/research" }
+evolveai-compatibility = { path = "../../crates/compatibility" }
+evolveai-recommendations = { path = "../../crates/recommendations" }

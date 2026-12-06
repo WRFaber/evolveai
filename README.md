@@ -1,6 +1,7 @@
 EvolveAI
 
 Your local AI. Continuously evolving.
+![alt text](image.png)
 
 EvolveAI is a privacy-first local AI intelligence platform that helps users discover, evaluate and improve their local open-weight AI environment.
 

@@ -123,7 +123,6 @@ pub async fn list_models(
     response.json::<Vec<HuggingFaceModel>>().await
 }
 
-
 pub async fn list_popular_models(limit: usize) -> Result<Vec<HuggingFaceModel>, reqwest::Error> {
     list_models(ModelSort::Downloads, limit).await
 }

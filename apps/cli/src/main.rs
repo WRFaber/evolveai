@@ -527,7 +527,138 @@ async fn main() {
         }
 
         Commands::Recommend => {
-            println!("Recommendations are not implemented yet.");
+            println!();
+            println!("========================================");
+            println!("       EVOLVEAI RECOMMENDATIONS");
+            println!("========================================");
+
+            // Detect hardware locally.
+            println!("\nInspecting hardware...");
+            let profile = HardwareProfile::detect_all().await;
+
+            // Read local Ollama inventory.
+            println!("Inspecting installed models...");
+            let installed = match list_ollama_models("http://127.0.0.1:11434").await {
+                Ok(models) => models,
+                Err(error) => {
+                    println!("Ollama inventory unavailable: {error}");
+                    println!("Continuing without installed-model comparisons.");
+                    Vec::new()
+                }
+            };
+
+            // Discover public models.
+            println!("Discovering trending models...");
+            let discovered = match discover_models(
+                30,
+                DiscoverySort::Trending,
+                DiscoveryFilters {
+                    minimum_downloads: 0,
+                    minimum_likes: 0,
+                    text_generation_only: true,
+                },
+            )
+            .await
+            {
+                Ok(models) => models,
+                Err(error) => {
+                    eprintln!("Model discovery failed: {error}");
+                    return;
+                }
+            };
+
+            if discovered.is_empty() {
+                println!("No models were discovered.");
+                return;
+            }
+
+            println!("Discovered {} models.", discovered.len());
+
+            // Research a manageable shortlist.
+            let mut candidates = Vec::new();
+
+            for model in discovered.into_iter().take(15) {
+                print!("Researching {}...", model.model_id);
+
+                let research = match research_model(&model.model_id).await {
+                    Ok(details) => Some(details),
+                    Err(error) => {
+                        println!(" unavailable ({error})");
+                        None
+                    }
+                };
+
+                if research.is_some() {
+                    println!(" done");
+                }
+
+                candidates.push((model, research));
+            }
+
+            // Generate local recommendations.
+            let report =
+                evolveai_recommendations::build_recommendations(&profile, &installed, candidates);
+
+            println!("\nHARDWARE");
+            println!("--------");
+            println!("{}", report.hardware_summary);
+
+            println!("\nINSTALLED MODELS");
+            println!("----------------");
+
+            if report.installed_models.is_empty() {
+                println!("No accessible Ollama models found.");
+            } else {
+                for model in &report.installed_models {
+                    println!(
+                        "{} ({})",
+                        model.name,
+                        evolveai_model_manager::format_model_size(model.size_bytes)
+                    );
+                }
+            }
+
+            println!("\nTOP RECOMMENDATIONS");
+            println!("-------------------");
+
+            for (index, recommendation) in report.recommendations.iter().take(10).enumerate() {
+                println!("\n{}. {}", index + 1, recommendation.model_id);
+
+                println!("   Compatibility: {:?}", recommendation.compatibility.level);
+
+                if let Some(memory) = recommendation.compatibility.estimated_memory_bytes {
+                    println!(
+                        "   Estimated memory: {}",
+                        evolveai_compatibility::format_memory(memory)
+                    );
+                }
+
+                if let Some(parameters) = recommendation.compatibility.parameter_count {
+                    println!("   Parameters: {:.1}B", parameters as f64 / 1_000_000_000.0);
+                }
+
+                println!("   Downloads: {}", recommendation.downloads.unwrap_or(0));
+
+                println!("   Likes: {}", recommendation.likes.unwrap_or(0));
+
+                println!("   {}", recommendation.reason);
+
+                println!(
+                    "   Already installed: {}",
+                    if recommendation.already_installed {
+                        "Yes"
+                    } else {
+                        "No"
+                    }
+                );
+
+                println!("   https://huggingface.co/{}", recommendation.model_id);
+            }
+
+            println!("\n========================================");
+            println!("Recommendation analysis completed.");
+            println!("No models were downloaded or modified.");
+            println!("Hardware and inventory data stayed local.");
         }
     }
 }
