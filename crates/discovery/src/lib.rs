@@ -7,7 +7,7 @@ pub use self::DiscoveredBenchmark as BenchmarkRecord;
 use evolveai_provider_huggingface::{
     HuggingFaceBenchmarkEntry, HuggingFaceModel, HuggingFaceModelDetails, filter_text_generation,
     get_benchmark_leaderboard, get_model_details, list_official_benchmarks, list_popular_models,
-    list_recent_models,
+    list_recent_models, list_trending_models,
 };
 use serde_json::Value;
 
@@ -19,6 +19,7 @@ pub struct DiscoveredModel {
     pub last_modified: Option<String>,
     pub downloads: Option<u64>,
     pub likes: Option<u64>,
+    pub trending_score: Option<f64>,
     pub pipeline_tag: Option<String>,
     pub library_name: Option<String>,
     pub tags: Vec<String>,
@@ -32,6 +33,7 @@ impl From<HuggingFaceModel> for DiscoveredModel {
             last_modified: model.last_modified,
             downloads: model.downloads,
             likes: model.likes,
+            trending_score: model.trending_score,
             pipeline_tag: model.pipeline_tag,
             library_name: model.library_name,
             tags: model.tags,
@@ -40,10 +42,12 @@ impl From<HuggingFaceModel> for DiscoveredModel {
 }
 
 /// Discovery sorting strategy.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DiscoverySort {
     Recent,
     Downloads,
+    Likes,
+    Trending,
 }
 
 /// Minimum discovery thresholds.
@@ -73,6 +77,14 @@ pub async fn discover_models(
     let models = match sort {
         DiscoverySort::Recent => list_recent_models(limit).await?,
         DiscoverySort::Downloads => list_popular_models(limit).await?,
+        DiscoverySort::Likes => {
+            evolveai_provider_huggingface::list_models(
+                evolveai_provider_huggingface::ModelSort::Likes,
+                limit,
+            )
+            .await?
+        }
+        DiscoverySort::Trending => list_trending_models(limit).await?,
     };
 
     let models = if filters.text_generation_only {
@@ -202,8 +214,6 @@ pub struct DiscoveredBenchmark {
 }
 
 /// Retrieve benchmark results from official datasets.
-///
-/// Results retain their original scores and verification metadata.
 pub async fn discover_benchmark_results(
     dataset_limit: usize,
 ) -> Result<Vec<DiscoveredBenchmark>, reqwest::Error> {
