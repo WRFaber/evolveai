@@ -41,7 +41,11 @@ enum Commands {
         limit: usize,
 
         /// Sort by recent updates or downloads
-        #[arg(long, default_value = "recent", value_parser = ["recent", "downloads"])]
+        #[arg(
+    long,
+    default_value = "recent",
+    value_parser = ["recent", "downloads", "likes", "trending"]
+)]
         sort: String,
 
         /// Minimum download count
@@ -325,9 +329,10 @@ async fn main() {
 
             let sort_strategy = match sort.as_str() {
                 "downloads" => DiscoverySort::Downloads,
+                "likes" => DiscoverySort::Likes,
+                "trending" => DiscoverySort::Trending,
                 _ => DiscoverySort::Recent,
             };
-
             let filters = DiscoveryFilters {
                 minimum_downloads: min_downloads,
                 minimum_likes: min_likes,
@@ -445,6 +450,14 @@ async fn main() {
                             "Likes: {}",
                             model
                                 .likes
+                                .map(|value| value.to_string())
+                                .unwrap_or_else(|| "Unknown".to_string())
+                        );
+
+                        println!(
+                            "Trending Score: {}",
+                            model
+                                .trending_score
                                 .map(|value| value.to_string())
                                 .unwrap_or_else(|| "Unknown".to_string())
                         );

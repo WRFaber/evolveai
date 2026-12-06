@@ -120,6 +120,7 @@ mod tests {
             last_modified: None,
             downloads: Some(downloads),
             likes: Some(likes),
+            trending_score: None,
             pipeline_tag: None,
             library_name: None,
             tags: vec![],
