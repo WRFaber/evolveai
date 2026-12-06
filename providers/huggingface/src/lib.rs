@@ -5,9 +5,6 @@ use std::time::Duration;
 const API_URL: &str = "https://huggingface.co/api/models";
 const DATASETS_API: &str = "https://huggingface.co/api/datasets";
 
-const MODEL_EXPAND_FIELDS: &str =
-    "author,downloads,likes,trendingScore,lastModified,pipeline_tag,library_name,tags";
-
 fn create_client() -> Result<reqwest::Client, reqwest::Error> {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
@@ -118,7 +115,6 @@ pub async fn list_models(
             ("sort", sort.api_parameter()),
             ("direction", "-1"),
             ("limit", limit_string.as_str()),
-            ("expand", MODEL_EXPAND_FIELDS),
         ])
         .send()
         .await?
@@ -126,6 +122,7 @@ pub async fn list_models(
 
     response.json::<Vec<HuggingFaceModel>>().await
 }
+
 
 pub async fn list_popular_models(limit: usize) -> Result<Vec<HuggingFaceModel>, reqwest::Error> {
     list_models(ModelSort::Downloads, limit).await
