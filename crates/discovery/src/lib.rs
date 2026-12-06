@@ -68,7 +68,8 @@ impl Default for DiscoveryFilters {
     }
 }
 
-/// Discover public models.
+
+/// Discover public models using the selected discovery strategy.
 pub async fn discover_models(
     limit: usize,
     sort: DiscoverySort,
@@ -101,6 +102,52 @@ pub async fn discover_models(
         })
         .map(DiscoveredModel::from)
         .collect())
+}
+
+
+/// Discover models from multiple Hugging Face discovery sources.
+///
+/// Results are merged and deduplicated by repository ID.
+/// This prevents recommendations from depending exclusively
+/// on trending rankings.
+pub async fn discover_diverse_models(
+    limit_per_source: usize,
+    filters: DiscoveryFilters,
+) -> Result<Vec<DiscoveredModel>, reqwest::Error> {
+    use std::collections::HashMap;
+
+    let mut merged: HashMap<String, DiscoveredModel> = HashMap::new();
+
+    let sources = [
+        DiscoverySort::Trending,
+        DiscoverySort::Downloads,
+        DiscoverySort::Likes,
+        DiscoverySort::Recent,
+    ];
+
+    for source in sources {
+        let models = discover_models(limit_per_source, source, filters).await?;
+
+        for model in models {
+            let key = model.model_id.to_ascii_lowercase();
+
+            merged.entry(key).or_insert(model);
+        }
+    }
+
+    let mut models: Vec<DiscoveredModel> = merged.into_values().collect();
+
+    models.sort_by(|a, b| {
+        b.trending_score
+            .unwrap_or(0.0)
+            .total_cmp(&a.trending_score.unwrap_or(0.0))
+            .then_with(|| b.downloads.unwrap_or(0).cmp(&a.downloads.unwrap_or(0)))
+            .then_with(|| b.likes.unwrap_or(0).cmp(&a.likes.unwrap_or(0)))
+    });
+
+    models.truncate(limit_per_source.saturating_mul(4));
+
+    Ok(models)
 }
 
 /// Preserve the original discovery interface.

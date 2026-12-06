@@ -1,7 +1,8 @@
 use clap::{Parser, Subcommand};
 
 use evolveai_discovery::{
-    DiscoveryFilters, DiscoverySort, RankingBasis, discover_models, rank_models, research_model,
+    DiscoveryFilters, DiscoverySort, RankingBasis, discover_diverse_models, discover_models,
+    rank_models, research_model,
 };
 use evolveai_hardware::HardwareProfile;
 use evolveai_model_manager::{format_model_size, list_ollama_models};
@@ -548,10 +549,12 @@ async fn main() {
             };
 
             // Discover public models.
-            println!("Discovering trending models...");
-            let discovered = match discover_models(
-                30,
-                DiscoverySort::Trending,
+
+            // Discover models across multiple sources.
+            println!("Discovering models across Hugging Face...");
+
+            let discovered = match discover_diverse_models(
+                40,
                 DiscoveryFilters {
                     minimum_downloads: 0,
                     minimum_likes: 0,
@@ -572,12 +575,12 @@ async fn main() {
                 return;
             }
 
-            println!("Discovered {} models.", discovered.len());
+            println!("Discovered {} unique models.", discovered.len());
 
             // Research a manageable shortlist.
             let mut candidates = Vec::new();
 
-            for model in discovered.into_iter().take(15) {
+            for model in discovered.into_iter().take(40) {
                 print!("Researching {}...", model.model_id);
 
                 let research = match research_model(&model.model_id).await {
