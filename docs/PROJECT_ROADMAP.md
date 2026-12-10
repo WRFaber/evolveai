@@ -1,7 +1,14 @@
 EvolveAI Development Roadmap
+
+Last updated: December 9, 2026
+Project: EvolveAI
+Platform: Windows initially
+Architecture: Modular Rust workspace
+Current focus: Agent Runtime Reliability and MVP Integration
+
 Product Goal
 
-Build a privacy-first local AI intelligence platform that discovers open-weight models, evaluates their suitability for local hardware and recommends meaningful improvements.
+Build a privacy-first local AI intelligence platform that discovers open-weight models, evaluates their suitability for local hardware, and recommends meaningful improvements.
 
 The MVP must demonstrate a complete workflow:
 
@@ -9,31 +16,62 @@ Discover → Research → Evaluate → Personalize → Recommend
 
 All personal evaluation happens locally.
 
+EvolveAI is also evolving into a broader local-first agentic AI harness.
+
+The long-term platform will combine:
+
+Model intelligence.
+Hardware intelligence.
+Local model management.
+Agentic task execution.
+Codebase understanding.
+User-directed context engineering.
+Controlled self-improvement.
+
+The original model intelligence workflow remains the foundation of the MVP. The agent runtime and Harness extend that foundation.
+
+MVP Development
 Phase 1 — Foundation and Architecture
 
 Status: COMPLETED
+
+Implemented:
 
 Rust 2024 workspace.
 Modular crate structure.
 Shared core library.
 CLI foundation.
-Architecture and privacy documentation.
+Provider architecture.
+Architecture documentation.
+Privacy documentation.
+Development documentation.
+Workspace dependency management.
 Phase 2 — Hardware Profiling
 
 Status: SUBSTANTIALLY COMPLETED
 
-CPU and RAM detection.
+Implemented:
+
+CPU detection.
+RAM detection.
 Storage identification.
 GPU enumeration and classification.
 Windows dedicated VRAM detection.
 Structured hardware profiles.
 CLI hardware reporting.
+Local hardware profile persistence through the database foundation.
+Hardware inspection capability registration.
 
-Remaining: additional Windows validation and future Linux/macOS support.
+Remaining:
 
+Additional Windows validation.
+Improved hardware detection coverage.
+Linux and macOS support.
 Phase 3 — Local Model Inventory and Runtime Detection
 
 Status: SUBSTANTIALLY COMPLETED
+
+Implemented:
 
 Ollama runtime detection.
 Local endpoint validation.
@@ -41,45 +79,72 @@ Windows executable detection.
 Ollama model inventory.
 Model metadata extraction.
 Read-only inventory operations.
+Model size formatting.
+Local model inventory capability registration.
 
-Remaining: additional runtime integrations and cross-platform validation.
+Remaining:
 
+Additional runtime integrations.
+Cross-platform validation.
+Improved runtime and installed-model selection.
+Integration with automatic agent model selection.
 Phase 4 — Minimal Database Foundation
 
 Status: INITIAL FOUNDATION COMPLETED
 
-Database crate established.
+Implemented:
+
+Database crate.
 Initial schema creation.
 Schema version initialization.
 Database initialization tests.
+Local hardware profile persistence.
 
-Development policy: Defer expanded persistence until a feature genuinely requires it.
+Development policy:
 
-Do not build extensive repository abstractions, historical storage or migration infrastructure for the MVP prematurely.
+Defer expanded persistence until a feature genuinely requires it.
 
-MVP Development
+Do not build extensive repository abstractions, historical storage, or migration infrastructure prematurely.
+
 Phase 5 — Model Discovery
 
-Status: NEXT
+Status: SUBSTANTIALLY COMPLETED
 
 Crates:
 
-discovery
+crates/discovery
 providers/huggingface
-providers/github
+providers/github (future integration)
 
-Objectives:
+Implemented:
 
-Retrieve public model information.
-Discover model repositories.
-Identify model names and sources.
-Retrieve available metadata.
-Identify updated model records.
-Establish a common discovery result.
+Hugging Face public model discovery.
+Recent model retrieval.
+Popular model retrieval.
+Trending model retrieval.
+Likes-based sorting.
+Model filtering.
+Text-generation filtering.
+Model metadata normalization.
+Diverse discovery across multiple sources.
+Repository identification.
+Discovery capability registration.
+CLI discovery command.
 
-Initial provider: Hugging Face.
+Discovery supports configurable:
 
-Secondary provider: GitHub.
+Result limits.
+Sorting strategies.
+Minimum downloads.
+Minimum likes.
+Task filtering.
+
+Remaining:
+
+GitHub discovery integration.
+Additional discovery providers.
+Expanded fixture-based and mocked API testing.
+Improved source attribution and provider consistency.
 
 Requirements:
 
@@ -88,29 +153,43 @@ Retrieve public information only.
 Never transmit local user information.
 Handle network failures and invalid responses.
 Keep provider-specific code isolated.
-
-Completion criteria:
-
-Working Hugging Face discovery.
-Structured model results.
-Source attribution.
-Tests using fixtures or mocked responses.
-CLI discovery command.
 Phase 6 — Model Research and Intelligence
 
-Status: PLANNED
+Status: SUBSTANTIALLY COMPLETED
 
-Crate: research
+Crate:
 
-Objectives:
+crates/research
 
-Normalize model metadata.
-Identify architecture and parameter count.
-Retrieve context length.
-Identify quantization options.
-Identify model capabilities and modalities.
-Identify licensing.
-Collect available benchmark information.
+Implemented:
+
+Model metadata retrieval.
+Architecture identification.
+Model type identification.
+Parameter-count extraction.
+Context-length extraction.
+License identification where available.
+Model-card metadata.
+Benchmark metadata retrieval.
+Official benchmark dataset discovery.
+Leaderboard retrieval.
+Normalized research results.
+Research source attribution.
+
+Additional functionality:
+
+Research objectives.
+Goal-oriented research.
+External research source collection.
+Benchmark evidence retrieval.
+
+Remaining:
+
+Broader benchmark normalization.
+More consistent source verification.
+Improved metadata confidence classification.
+Expanded modality identification.
+Additional research providers.
 
 Requirements:
 
@@ -118,27 +197,22 @@ Track information sources.
 Distinguish confirmed and missing metadata.
 Avoid unsupported performance estimates.
 Reuse discovered model records.
-
-Completion criteria:
-
-Standardized model profiles.
-Metadata enrichment.
-License identification where available.
-Clear handling of incomplete information.
 Phase 7 — Hardware and Model Compatibility
 
-Status: PLANNED
+Status: IMPLEMENTED — FURTHER VALIDATION REQUIRED
 
-Crate: compatibility
+Crate:
 
-Objectives:
+crates/compatibility
 
-Estimate model memory requirements.
-Evaluate available RAM and VRAM.
-Account for quantization and context length.
-Consider runtime availability.
-Identify likely usable configurations.
-Explain compatibility decisions.
+Implemented:
+
+Hardware-aware compatibility evaluation.
+Model parameter analysis.
+Memory requirement estimation.
+Compatibility classification.
+Estimated memory reporting.
+Compatibility explanations.
 
 Compatibility must distinguish:
 
@@ -146,31 +220,35 @@ Technically compatible.
 Likely usable.
 Recommended for the intended workload.
 
+Remaining:
+
+More comprehensive quantization analysis.
+Context-length memory considerations.
+Improved VRAM and RAM allocation estimates.
+Runtime-specific compatibility.
+Expanded calculation tests.
+Additional hardware configurations.
+
 Requirements:
 
 All calculations remain local.
 Do not claim guaranteed inference performance.
 Clearly communicate uncertainty.
-
-Completion criteria:
-
-Working compatibility evaluation.
-Explainable results.
-Tested memory calculations.
-CLI compatibility output.
 Phase 8 — User Goals and Preferences
+
+Status: INITIAL IMPLEMENTATION COMPLETED
 
 Crates:
 
-core
-recommendations
+crates/core
+crates/recommendations
 
-Objectives:
+Implemented:
 
-Define user workload profiles.
-Support configurable priorities.
-Introduce local preference configuration.
-Support multiple workload types.
+Research goal structures.
+Goal-oriented research.
+General research objectives.
+Goal-aware recommendation integration.
 
 Initial workload categories:
 
@@ -190,62 +268,249 @@ Context length.
 Reasoning capabilities.
 Licensing requirements.
 
-Completion criteria:
+Remaining:
 
-Defined goal and preference structures.
-Configurable local profiles.
-Preference-aware evaluation.
-Tests covering different workloads.
+Persistent local preference profiles.
+Configurable workload priorities.
+Explicit user preference configuration.
+Preference-aware scoring.
+Tests covering different workload profiles.
 Phase 9 — Personalized Recommendations
 
-Status: PLANNED — MVP INTEGRATION MILESTONE
+Status: IMPLEMENTED — MVP VALIDATION REMAINS
 
-Crate: recommendations
+Crate:
 
-Objectives:
+crates/recommendations
 
-Compare discovered models with installed models.
+Implemented:
+
+Hardware-aware recommendations.
+Installed-model comparisons.
+Discovered-model comparisons.
+Model research integration.
+Compatibility integration.
+Recommendation explanations.
+Estimated memory reporting.
+Already-installed identification.
+Recommendation ranking.
+
+The CLI can currently:
+
+Inspect local hardware.
+Inventory installed Ollama models.
+Discover models across Hugging Face sources.
+Research discovered candidates.
 Evaluate hardware compatibility.
-Consider user goals.
-Identify meaningful improvements.
-Explain recommendations.
-Identify when upgrading is unnecessary.
+Generate personalized recommendations.
 
-Completion criteria:
+Remaining:
 
-Working recommendation pipeline.
-Existing-model comparisons.
-Explainable results.
-Useful CLI output.
+Comprehensive end-to-end MVP testing.
+Preference-aware ranking.
+Better explanations of recommendation confidence.
+Identification of when an upgrade is unnecessary.
+Improved performance and research efficiency.
+MVP Definition of Done
 
-MVP definition of done: A user can discover a public model, research its characteristics, evaluate it against local hardware and existing models, and receive a recommendation based on their goals.
+A user can discover a public model, research its characteristics, evaluate it against local hardware and existing models, and receive an explainable recommendation based on their goals.
 
+The core functionality exists. The remaining work is validation, refinement, and integration.
+
+Agentic Platform Development
+
+The agentic architecture is a parallel development track built on the existing MVP capabilities.
+
+It must reuse existing functionality rather than duplicate it.
+
+Phase 10 — Capability Infrastructure
+
+Status: COMPLETED
+
+Crate:
+
+crates/capabilities
+
+Implemented:
+
+Capability definitions.
+Capability registry.
+Capability dispatcher.
+Asynchronous capability handlers.
+Structured JSON input and output.
+Capability registration.
+Input validation.
+Unknown-field rejection.
+Capability metadata.
+LLM-facing parameter schemas.
+
+Registered capabilities:
+
+Capability	Function
+models.list	Local Ollama model inventory
+hardware.scan	Hardware inspection
+discovery.search	Hugging Face discovery
+
+Architecture requirement:
+
+Capabilities must be independently executable without requiring MCP.
+
+CLI, agent, and future MCP interfaces must reuse the same underlying implementations.
+
+Phase 11 — Agent Runtime
+
+Status: INITIAL IMPLEMENTATION COMPLETED
+
+Crates:
+
+crates/llm
+crates/agent
+providers/ollama
+
+Implemented:
+
+LLM abstraction
+Provider-independent LlmClient.
+Standardized messages.
+Standardized tool definitions.
+Standardized tool calls.
+Standardized LLM responses.
+Dynamic dispatch through Box<dyn LlmClient>.
+Ollama integration
+Ollama chat client.
+/api/chat integration.
+Structured tool definitions.
+Tool-call response parsing.
+HTTP error reporting.
+Local endpoint validation.
+Agent orchestration
+Capability discovery.
+Dynamic tool-definition generation.
+Tool-call execution.
+Capability dispatcher integration.
+Tool-result insertion into conversation history.
+Multi-iteration execution.
+Maximum iteration limits.
+Error handling.
+CLI integration
+Interactive chat.
+Conversation message handling.
+Normal conversational responses.
+Capability execution through the agent.
+
+Successfully demonstrated:
+
+Normal chat interaction.
+Agent identification of available tools.
+Hardware inspection.
+Local model inventory.
+Hugging Face discovery.
+Remaining work
+Automatic Ollama model discovery and selection.
+Tool-call loop improvements.
+Better handling of unsuccessful tool calls.
+Capability schema validation.
+Improved tool-result processing.
+Execution logging.
+Cancellation support.
+Integration testing.
+More robust model-specific tool handling.
+
+The initial runtime works, but reliability improvements are required before expanding agent complexity.
+
+Phase 12 — EvolveAI Harness
+
+Status: PLANNED
+
+The Harness is the next major architectural foundation after Agent Runtime reliability.
+
+It provides the user-facing environment and contextual intelligence.
+
+Initial objectives
+Persistent conversations.
+Chat history.
+Conversation contextualization.
+Repository selection.
+Codebase indexing.
+User-selected files and functions.
+Context assembly.
+Project rules.
+Prompt construction.
+Context-window management.
+Agent activity visibility.
+
+Preferred initial architecture:
+
+Rust application backend.
+SQLite persistence.
+Web-based frontend.
+Existing Agent Runtime integration.
+
+The Harness must remain separate from the Agent Runtime.
+
+Phase 13 — MCP Integration
+
+Status: PLANNED
+
+Implement:
+
+MCP server adapter.
+Capability-to-MCP tool conversion.
+MCP request routing.
+Standalone MCP server deployment.
+Configurable capability groups.
+External MCP client connectivity.
+Centralized permissions.
+
+MCP remains an optional interface adapter.
+
+All internal functionality must remain directly accessible without MCP.
+
+Phase 14 — Advanced Agentic Capabilities
+
+Status: PLANNED
+
+Potential capabilities:
+
+Persistent long-term memory.
+Specialized agents.
+Multi-agent coordination.
+Task planning and decomposition.
+Scheduled tasks.
+Event-driven execution.
+Advanced model evaluation.
+Automatic improvement proposals.
+Controlled self-improvement.
 Post-MVP Development
-Phase 10 — Scheduled Monitoring
+Phase 15 — Scheduled Monitoring
 Configurable discovery intervals.
 Weekly monitoring.
 Release deduplication.
 Local execution history.
 Opt-in network access.
-Phase 11 — Reporting
+Phase 16 — Reporting
 Model comparison reports.
 Compatibility reports.
 Recommendation summaries.
 JSON exports.
-Phase 12 — Desktop Application
+Phase 17 — Desktop Application
 
 Framework: Tauri.
+
+Potential functionality:
 
 Hardware dashboard.
 Model inventory.
 Discovery interface.
 Compatibility results.
 Personalized recommendations.
+Agent chat.
+Harness interface.
 Privacy controls.
 
 Reuse existing Rust business logic.
 
-Phase 13 — Advanced Intelligence
+Phase 18 — Advanced Intelligence
 
 Potential capabilities:
 
@@ -253,12 +518,22 @@ Local benchmarking.
 Performance history.
 Regression detection.
 Runtime optimization.
-Advanced agent and multimodal evaluations.
+Advanced agent evaluation.
+Multimodal evaluations.
+Model improvement analysis.
+Controlled self-improvement.
 Development Priorities
 
-The immediate priority is phases 5–8, followed by phase 9 to complete the MVP.
+The immediate priorities are:
 
-Do not let database expansion, scheduling, reporting or desktop development delay this workflow.
+Complete Agent Runtime reliability improvements.
+Integrate automatic Ollama model discovery and selection.
+Validate the complete model intelligence workflow.
+Complete user preference configuration.
+Strengthen end-to-end testing.
+Begin the Harness foundation.
+
+Do not let database expansion, scheduling, reporting, MCP, or desktop development delay these objectives.
 
 Prefer:
 
@@ -267,6 +542,7 @@ Minimal dependencies.
 In-memory processing where practical.
 Small, testable interfaces.
 Incremental functionality.
+Reuse of existing crates.
 
 Preserve the existing workspace structure.
 
@@ -275,6 +551,8 @@ Platform Strategy
 Windows is the initial development and validation platform.
 
 Linux and macOS support will follow once the core intelligence workflow is established.
+
+Cross-platform abstractions should be maintained where practical.
 
 Privacy Requirements
 Hardware profiles remain local.
@@ -286,6 +564,7 @@ Discovery retrieves public information only.
 No telemetry or analytics.
 No automatic cloud synchronization.
 Scheduled discovery is opt-in.
+External research must not receive private hardware or inventory information without explicit authorization.
 Definition of Done
 
 A milestone is complete when:
@@ -299,10 +578,30 @@ Documentation reflects actual functionality.
 
 Never mark planned functionality as completed.
 
+Distinguish between:
+
+Completed.
+Substantially completed.
+Initial implementation completed.
+Implemented but requiring validation.
+Planned.
 Current Development Focus
 
-Next milestone: Phase 5 — Model Discovery.
+Next milestone: Agent Runtime Reliability and MVP Integration.
 
-Begin with Hugging Face public model discovery.
+The immediate objective is to strengthen the existing agent runtime without introducing unnecessary architectural complexity.
 
-The immediate objective is to make real model information available to EvolveAI's research pipeline without adding unnecessary infrastructure.
+Prioritize:
+
+Ollama model awareness.
+Reliable tool execution.
+Tool-result and error handling.
+Capability schema validation.
+Agent integration tests.
+Complete model intelligence workflow validation.
+
+After these improvements, begin the EvolveAI Harness.
+
+The long-term objective remains a unified, privacy-first local AI intelligence platform with an independent agent runtime, user-directed context engineering, optional MCP integration, and controlled self-improvement.
+
+END OF EVOLVEAI DEVELOPMENT ROADMAP

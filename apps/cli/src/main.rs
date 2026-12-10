@@ -1,13 +1,18 @@
 use clap::{Parser, Subcommand};
-
 use evolveai_discovery::{
     DiscoveryFilters, DiscoverySort, RankingBasis, discover_diverse_models, discover_models,
     rank_models, research_model,
 };
 use evolveai_hardware::HardwareProfile;
-use evolveai_model_manager::{format_model_size, list_ollama_models};
+use evolveai_model_manager::{LocalModel, format_model_size, list_ollama_models};
 use evolveai_research::{ResearchGoal, research_goal};
 use evolveai_runtimes::{detect_ollama, detect_ollama_executable, validate_endpoint};
+use serde_json;
+
+use evolveai_agent::Agent;
+use evolveai_capabilities::{CapabilityDispatcher, CapabilityRegistry, register_all_capabilities};
+use evolveai_llm::{LlmMessage, OllamaLlmClient};
+use std::io::{self, Write};
 
 #[derive(Parser)]
 #[command(
@@ -43,10 +48,10 @@ enum Commands {
 
         /// Sort by recent updates or downloads
         #[arg(
-    long,
-    default_value = "recent",
-    value_parser = ["recent", "downloads", "likes", "trending"]
-)]
+            long,
+            default_value = "recent",
+            value_parser = ["recent", "downloads", "likes", "trending"]
+        )]
         sort: String,
 
         /// Minimum download count
@@ -68,6 +73,91 @@ enum Commands {
 
     /// Generate personalized recommendations
     Recommend,
+
+    /// Start an interactive local AI agent
+    Chat {
+        #[arg(long, default_value = "gemma4:26b-a4b")]
+        model: String,
+
+        #[arg(long, default_value = "http://127.0.0.1:11434")]
+        endpoint: String,
+    },
+}
+
+async fn run_chat(model: String, endpoint: String) {
+    println!();
+    println!("EvolveAI Agent");
+    println!("==============");
+    println!("Model: {model}");
+    println!("Type 'exit' to quit.");
+    println!();
+
+    let llm = match OllamaLlmClient::new(&endpoint) {
+        Ok(client) => client,
+        Err(error) => {
+            eprintln!("Could not initialize Ollama: {error}");
+            return;
+        }
+    };
+
+    let mut registry = CapabilityRegistry::new();
+    register_all_capabilities(&mut registry);
+
+    let dispatcher = CapabilityDispatcher::new(registry);
+
+    let agent = Agent::new(Box::new(llm), dispatcher, model);
+
+    let mut messages = Vec::<LlmMessage>::new();
+
+    loop {
+        print!("You: ");
+
+        if let Err(error) = io::stdout().flush() {
+            eprintln!("Input error: {error}");
+            break;
+        }
+
+        let mut input = String::new();
+
+        match io::stdin().read_line(&mut input) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(error) => {
+                eprintln!("Input error: {error}");
+                break;
+            }
+        }
+
+        let input = input.trim();
+
+        if input.eq_ignore_ascii_case("exit") || input.eq_ignore_ascii_case("quit") {
+            break;
+        }
+
+        if input.is_empty() {
+            continue;
+        }
+
+        messages.push(LlmMessage {
+            role: "user".to_string(),
+            content: input.to_string(),
+            tool_calls: Vec::new(),
+            tool_name: None,
+        });
+
+        match agent.chat(&mut messages).await {
+            Ok(response) => {
+                println!();
+                println!("EvolveAI: {response}");
+                println!();
+            }
+            Err(error) => {
+                eprintln!("Agent error: {error}");
+            }
+        }
+    }
+
+    println!("EvolveAI session ended.");
 }
 
 #[tokio::main]
@@ -227,8 +317,6 @@ async fn main() {
 
             let executable = detect_ollama_executable();
 
-            println!();
-
             match &executable {
                 Some(path) => {
                     println!("Windows Installation: Detected");
@@ -258,8 +346,26 @@ async fn main() {
             );
             println!("Endpoint: {}", runtime.endpoint);
 
-            match list_ollama_models(&runtime.endpoint).await {
-                Ok(models) => {
+            let mut registry = CapabilityRegistry::new();
+            register_all_capabilities(&mut registry);
+
+            let dispatcher = CapabilityDispatcher::new(registry);
+
+            let input = serde_json::json!({
+                "endpoint": runtime.endpoint
+            });
+
+            match dispatcher.execute("models.list", input).await {
+                Ok(result) => {
+                    let models: Vec<evolveai_model_manager::LocalModel> =
+                        match serde_json::from_value(result) {
+                            Ok(models) => models,
+                            Err(error) => {
+                                eprintln!("Unable to interpret model inventory: {error}");
+                                return;
+                            }
+                        };
+
                     println!();
                     println!("Installed Models: {}", models.len());
 
@@ -271,16 +377,12 @@ async fn main() {
                             println!("Model {}: {}", index + 1, model.name);
                             println!("Identifier: {}", model.model_id);
                             println!("Size: {}", format_model_size(model.size_bytes));
-
                             println!("Format: {}", model.format.as_deref().unwrap_or("Unknown"));
-
                             println!("Family: {}", model.family.as_deref().unwrap_or("Unknown"));
-
                             println!(
                                 "Parameters: {}",
                                 model.parameter_size.as_deref().unwrap_or("Unknown")
                             );
-
                             println!(
                                 "Quantization: {}",
                                 model.quantization_level.as_deref().unwrap_or("Unknown")
@@ -288,7 +390,6 @@ async fn main() {
                         }
                     }
                 }
-
                 Err(error) => {
                     println!();
                     println!("Runtime Status: Unavailable");
@@ -662,6 +763,10 @@ async fn main() {
             println!("Recommendation analysis completed.");
             println!("No models were downloaded or modified.");
             println!("Hardware and inventory data stayed local.");
+        }
+
+        Commands::Chat { model, endpoint } => {
+            run_chat(model, endpoint).await;
         }
     }
 }

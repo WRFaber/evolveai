@@ -83,6 +83,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "async-trait"
+version = "0.1.92"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "82f6aeea286b8eb4dd3431a1be1b59d290ace00f5bfd8e2a159bc2a05e2c1667"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -405,15 +416,43 @@ name = "evolveai"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "evolveai-agent",
+ "evolveai-capabilities",
  "evolveai-compatibility",
  "evolveai-core",
  "evolveai-database",
  "evolveai-discovery",
  "evolveai-hardware",
+ "evolveai-llm",
  "evolveai-model-manager",
+ "evolveai-provider-ollama",
  "evolveai-recommendations",
  "evolveai-research",
  "evolveai-runtimes",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "evolveai-agent"
+version = "0.1.0"
+dependencies = [
+ "evolveai-capabilities",
+ "evolveai-llm",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "evolveai-capabilities"
+version = "0.1.0"
+dependencies = [
+ "evolveai-discovery",
+ "evolveai-hardware",
+ "evolveai-model-manager",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 
@@ -460,6 +499,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "evolveai-llm"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "evolveai-provider-ollama",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "evolveai-model-manager"
 version = "0.1.0"
 dependencies = [
@@ -485,6 +534,12 @@ dependencies = [
 [[package]]
 name = "evolveai-provider-ollama"
 version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+]
 
 [[package]]
 name = "evolveai-recommendations"

@@ -1,0 +1,13 @@
+[package]
+name = "evolveai-capabilities"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+evolveai-model-manager = { path = "../model_manager" }
+evolveai-hardware = { path = "../hardware" }
+evolveai-discovery = { path = "../discovery" }

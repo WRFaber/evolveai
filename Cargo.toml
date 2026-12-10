@@ -16,6 +16,9 @@ members = [
     "providers/huggingface",
     "providers/github",
     "providers/ollama",
+    "crates/capabilities",
+    "crates/llm",
+    "crates/agent",
 ]
 
 [workspace.package]
@@ -33,3 +36,4 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-uti
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 rusqlite = { version = "0.38", features = ["bundled"] }
 directories = "6"
+async-trait = "0.1"

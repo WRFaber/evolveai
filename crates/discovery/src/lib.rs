@@ -68,7 +68,6 @@ impl Default for DiscoveryFilters {
     }
 }
 
-
 /// Discover public models using the selected discovery strategy.
 pub async fn discover_models(
     limit: usize,
@@ -103,7 +102,6 @@ pub async fn discover_models(
         .map(DiscoveredModel::from)
         .collect())
 }
-
 
 /// Discover models from multiple Hugging Face discovery sources.
 ///

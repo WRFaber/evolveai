@@ -21,3 +21,8 @@ evolveai-discovery = { path = "../../crates/discovery" }
 evolveai-research = { path = "../../crates/research" }
 evolveai-compatibility = { path = "../../crates/compatibility" }
 evolveai-recommendations = { path = "../../crates/recommendations" }
+evolveai-capabilities = { path = "../../crates/capabilities" }
+serde_json.workspace = true
+evolveai-agent = { path = "../../crates/agent" }
+evolveai-llm = { path = "../../crates/llm" }
+evolveai-provider-ollama = { path = "../../providers/ollama" }
