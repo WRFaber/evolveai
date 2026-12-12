@@ -48,3 +48,15 @@ Thumbs.db
 QUICK_START.md
 scrap
 grabScript.ps
+/QUICK_START*
+
+# Node dependencies
+node_modules/
+**/node_modules/
+
+# Build artifacts
+dist/
+**/dist/
+
+# Rust build artifacts
+target/

@@ -445,6 +445,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "evolveai-backend"
+version = "0.1.0"
+dependencies = [
+ "evolveai-agent",
+ "evolveai-capabilities",
+ "evolveai-hardware",
+ "evolveai-llm",
+ "evolveai-model-manager",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "evolveai-capabilities"
 version = "0.1.0"
 dependencies = [

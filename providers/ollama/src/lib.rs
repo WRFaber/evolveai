@@ -98,7 +98,7 @@ impl OllamaClient {
         }
 
         let client = Client::builder()
-            .timeout(Duration::from_secs(120))
+            .timeout(Duration::from_secs(900))
             .build()
             .map_err(|error| error.to_string())?;
 
@@ -112,7 +112,22 @@ impl OllamaClient {
             .json(&request)
             .send()
             .await
-            .map_err(|error| format!("Ollama connection failed: {error}"))?;
+            .map_err(|error| {
+    if error.is_timeout() {
+        format!(
+            "Ollama request timed out after 15 minutes. \
+            The model may still be loading or generating. \
+            Check Ollama's status and available memory. Details: {error}"
+        )
+    } else if error.is_connect() {
+        format!(
+            "Could not connect to Ollama at {}. Details: {error}",
+            self.endpoint
+        )
+    } else {
+        format!("Ollama request failed: {error}")
+    }
+})?;
 
         if !response.status().is_success() {
             let status = response.status();
