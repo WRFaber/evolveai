@@ -1,0 +1,46 @@
+{
+  "name": "evolveai",
+  "displayName": "EvolveAI",
+  "description": "Your local AI development assistant",
+  "version": "0.1.0",
+  "publisher": "evolveai",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extensions.js",
+  "activationEvents": [
+    "onView:evolveai.dashboard"
+  ],
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "evolveai.dashboard",
+          "type": "webview",
+          "name": "EvolveAI"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "npm run compile:extension && npm run compile:webview",
+    "compile:extension": "tsc -p ./",
+    "compile:webview": "esbuild src/webview/main.tsx --bundle --outfile=media/main.js --loader:.tsx=tsx --loader:.ts=ts",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.7.0"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}
