@@ -1,6 +1,13 @@
 
-import React, { useMemo, useState } from "react";
+import React, {
+    useEffect,
+    useMemo,
+    useRef,
+    useState
+} from "react";
+
 import "../styles/chat.css";
+import MarkdownMessage from "./MarkdownMessage";
 
 interface ChatMessage {
     role: "user" | "assistant";
@@ -15,18 +22,43 @@ interface LocalModel {
     quantization_level?: string;
 }
 
+interface Conversation {
+    id: number;
+    title: string;
+    created_at: number;
+    updated_at: number;
+}
+
 interface Props {
-    onSend: (model: string, messages: ChatMessage[]) => void;
+    onSend: (
+        model: string,
+        messages: ChatMessage[],
+        priorities: number[]
+    ) => void;
+
     messages: ChatMessage[];
     loading: boolean;
     error: string | null;
+
     models: LocalModel[];
     selectedModel: string;
     onModelChange: (model: string) => void;
     onRefreshModels: () => void;
     modelsLoading: boolean;
     modelsError: string | null;
+
     onNewChat: () => void;
+
+    conversations: Conversation[];
+    activeConversationId: number | null;
+    conversationLoading: boolean;
+
+    onSelectConversation: (id: number) => void;
+    onRenameConversation: (id: number, title: string) => void;
+    onDeleteConversation: (id: number) => void;
+    onSearchConversations: (query: string) => void;
+
+    conversationSearchResults: Conversation[];
 }
 
 type Priority = "high" | "normal" | "low";
@@ -42,47 +74,179 @@ export default function ChatPanel({
     onRefreshModels,
     modelsLoading,
     modelsError,
-    onNewChat
+    onNewChat,
+    conversations,
+    activeConversationId,
+    conversationLoading,
+    onSelectConversation,
+    onRenameConversation,
+    onDeleteConversation,
+    onSearchConversations,
+    conversationSearchResults
 }: Props) {
+
+    // ----------------------------------------
+    // STATE
+    // ----------------------------------------
+
     const [input, setInput] = useState("");
+
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [contextOpen, setContextOpen] = useState(false);
+
     const [search, setSearch] = useState("");
     const [searchOpen, setSearchOpen] = useState(false);
+
+    const [historySearch, setHistorySearch] = useState("");
+
     const [priorities, setPriorities] = useState<
         Record<number, Priority>
     >({});
+
     const [contextNotice, setContextNotice] = useState("");
 
+    // Rename dialog state.
+    const [renamingConversationId, setRenamingConversationId] =
+        useState<number | null>(null);
+
+    const [renameTitle, setRenameTitle] = useState("");
+
+    // Delete confirmation state.
+    const [deletingConversationId, setDeletingConversationId] =
+        useState<number | null>(null);
+
+    // ----------------------------------------
+    // REFS
+    // ----------------------------------------
+
+    const messagesContainerRef = useRef<HTMLElement | null>(null);
+
+    const shouldAutoScrollRef = useRef(true);
+
+    const bottomAnchorRef = useRef<HTMLDivElement | null>(null);
+
+    // ----------------------------------------
+    // SCROLL MANAGEMENT
+    // ----------------------------------------
+
+    const handleMessagesScroll = () => {
+        const container = messagesContainerRef.current;
+
+        if (!container) return;
+
+        const distanceFromBottom =
+            container.scrollHeight -
+            container.scrollTop -
+            container.clientHeight;
+
+        shouldAutoScrollRef.current = distanceFromBottom < 96;
+    };
+
+    useEffect(() => {
+        if (!shouldAutoScrollRef.current) return;
+
+        const anchor = bottomAnchorRef.current;
+
+        if (!anchor) return;
+
+        anchor.scrollIntoView({
+            behavior: "auto",
+            block: "end"
+        });
+    }, [messages, loading]);
+
+    // ----------------------------------------
+    // CONVERSATION SEARCH
+    // ----------------------------------------
+
+    useEffect(() => {
+        onSearchConversations(historySearch);
+    }, [historySearch]);
+
+    const displayedConversations = useMemo(() => {
+        if (!historySearch.trim()) {
+            return conversations;
+        }
+
+        return conversationSearchResults;
+    }, [
+        historySearch,
+        conversations,
+        conversationSearchResults
+    ]);
+
+    // ----------------------------------------
+    // MESSAGE SEARCH
+    // ----------------------------------------
+
     const filteredMessages = useMemo(() => {
+        const query = search.trim().toLowerCase();
+
         return messages
             .map((message, index) => ({
                 ...message,
                 originalIndex: index
             }))
             .filter(message =>
-                message.content.toLowerCase().includes(
-                    search.trim().toLowerCase()
-                )
+                message.content.toLowerCase().includes(query)
             );
     }, [messages, search]);
 
+    // ----------------------------------------
+    // PRIORITY MANAGEMENT
+    // ----------------------------------------
+
     const highPriorityCount = Object.values(priorities)
-        .filter(priority => priority === "high").length;
+        .filter(priority => priority === "high")
+        .length;
+
+    const togglePriority = (index: number) => {
+        setPriorities(previous => ({
+            ...previous,
+            [index]:
+                previous[index] === "high"
+                    ? "normal"
+                    : "high"
+        }));
+    };
+
+    // ----------------------------------------
+    // SEND MESSAGE
+    // ----------------------------------------
 
     const sendMessage = () => {
         const content = input.trim();
 
-        if (!content || !selectedModel || loading) return;
+        if (!content || !selectedModel || loading) {
+            return;
+        }
 
         const updatedMessages: ChatMessage[] = [
             ...messages,
-            { role: "user", content }
+            {
+                role: "user",
+                content
+            }
         ];
 
+        shouldAutoScrollRef.current = true;
+
         setInput("");
-        onSend(selectedModel, updatedMessages);
+
+        const priorityIndexes = Object.entries(priorities)
+            .filter(([, priority]) => priority === "high")
+            .map(([index]) => Number(index));
+
+        onSend(
+            selectedModel,
+            updatedMessages,
+            priorityIndexes
+        );
     };
+
+    // ----------------------------------------
+    // NEW CONVERSATION
+    // ----------------------------------------
 
     const startNewChat = () => {
         if (loading) return;
@@ -92,17 +256,71 @@ export default function ChatPanel({
         setPriorities({});
         setContextNotice("");
         setContextOpen(false);
+
+        setRenamingConversationId(null);
+        setDeletingConversationId(null);
+
         onNewChat();
     };
 
-    const togglePriority = (index: number) => {
-        setPriorities(previous => ({
-            ...previous,
-            [index]: previous[index] === "high"
-                ? "normal"
-                : "high"
-        }));
+    // ----------------------------------------
+    // RENAME CONVERSATION
+    // ----------------------------------------
+
+    const startRename = (conversation: Conversation) => {
+        setDeletingConversationId(null);
+
+        setRenamingConversationId(conversation.id);
+        setRenameTitle(conversation.title);
     };
+
+    const cancelRename = () => {
+        setRenamingConversationId(null);
+        setRenameTitle("");
+    };
+
+    const confirmRename = () => {
+        const title = renameTitle.trim();
+
+        if (!title || renamingConversationId === null) {
+            return;
+        }
+
+        onRenameConversation(
+            renamingConversationId,
+            title
+        );
+
+        setRenamingConversationId(null);
+        setRenameTitle("");
+    };
+
+    // ----------------------------------------
+    // DELETE CONVERSATION
+    // ----------------------------------------
+
+    const startDelete = (conversationId: number) => {
+        setRenamingConversationId(null);
+        setDeletingConversationId(conversationId);
+    };
+
+    const cancelDelete = () => {
+        setDeletingConversationId(null);
+    };
+
+    const confirmDelete = () => {
+        if (deletingConversationId === null) {
+            return;
+        }
+
+        onDeleteConversation(deletingConversationId);
+
+        setDeletingConversationId(null);
+    };
+
+    // ----------------------------------------
+    // CONTEXT MANAGEMENT
+    // ----------------------------------------
 
     const handleRecompress = () => {
         setContextNotice(
@@ -113,11 +331,13 @@ export default function ChatPanel({
     return (
         <div className="chat-workspace">
 
+            {/* HEADER */}
+
             <header className="workspace-header">
                 <div className="header-left">
                     <button
                         className="icon-button"
-                        onClick={() => setSidebarOpen(!sidebarOpen)}
+                        onClick={() => setSidebarOpen(previous => !previous)}
                         title="Toggle sidebar"
                         aria-label="Toggle conversation sidebar"
                     >
@@ -137,7 +357,7 @@ export default function ChatPanel({
                 <div className="header-actions">
                     <button
                         className="icon-button"
-                        onClick={() => setSearchOpen(!searchOpen)}
+                        onClick={() => setSearchOpen(previous => !previous)}
                         disabled={messages.length === 0}
                     >
                         Search
@@ -153,37 +373,40 @@ export default function ChatPanel({
                 </div>
             </header>
 
+            {/* CURRENT CONVERSATION SEARCH */}
+
             {searchOpen && (
                 <div className="search-bar">
                     <input
                         autoFocus
                         value={search}
-                        onChange={event =>
-                            setSearch(event.target.value)
-                        }
+                        onChange={event => setSearch(event.target.value)}
                         placeholder="Search current conversation..."
                     />
 
-                    <button onClick={() => {
-                        setSearch("");
-                        setSearchOpen(false);
-                    }}>
+                    <button
+                        onClick={() => {
+                            setSearch("");
+                            setSearchOpen(false);
+                        }}
+                    >
                         Close
                     </button>
                 </div>
             )}
 
-            {/* Persistent context overview */}
+            {/* CONTEXT OVERVIEW */}
 
             <section className="context-card">
                 <button
                     className="context-overview"
-                    onClick={() => setContextOpen(!contextOpen)}
+                    onClick={() => setContextOpen(previous => !previous)}
                     aria-expanded={contextOpen}
                 >
                     <div className="context-top">
                         <div className="context-title">
                             <span className="context-icon">◈</span>
+
                             <div>
                                 <strong>Context Window</strong>
                                 <small>Context Engine</small>
@@ -284,12 +507,10 @@ export default function ChatPanel({
 
                                     <button
                                         className={`priority-button ${priorities[index] === "high"
-                                                ? "priority-active"
-                                                : ""
+                                            ? "priority-active"
+                                            : ""
                                             }`}
-                                        onClick={() =>
-                                            togglePriority(index)
-                                        }
+                                        onClick={() => togglePriority(index)}
                                     >
                                         {priorities[index] === "high"
                                             ? "★ Important"
@@ -336,14 +557,18 @@ export default function ChatPanel({
                 )}
             </section>
 
-            {/* Main workspace and sidebar */}
+            {/* WORKSPACE BODY */}
 
             <div className="workspace-body">
 
+                {/* SIDEBAR */}
+
                 {sidebarOpen && (
                     <aside className="conversation-sidebar">
+
                         <div className="sidebar-heading">
                             <span>WORKSPACE</span>
+
                             <button
                                 className="sidebar-close"
                                 onClick={() => setSidebarOpen(false)}
@@ -361,17 +586,145 @@ export default function ChatPanel({
                         </button>
 
                         <div className="sidebar-section-label">
-                            CURRENT CONVERSATION
+                            CONVERSATION HISTORY
                         </div>
 
-                        <div className="sidebar-conversation active">
-                            <span className="conversation-indicator" />
-                            <div>
-                                <strong>Current chat</strong>
-                                <small>
-                                    {messages.length} messages
-                                </small>
-                            </div>
+                        <input
+                            className="conversation-search"
+                            type="search"
+                            placeholder="Search conversations..."
+                            value={historySearch}
+                            onChange={event =>
+                                setHistorySearch(event.target.value)
+                            }
+                        />
+
+                        <div className="conversation-list">
+
+                            {displayedConversations.length === 0 && (
+                                <p className="muted-text">
+                                    {historySearch.trim()
+                                        ? "No matching conversations found."
+                                        : "No saved conversations yet."}
+                                </p>
+                            )}
+
+                            {displayedConversations.map(conversation => (
+                                <div
+                                    key={conversation.id}
+                                    className={`sidebar-conversation ${activeConversationId === conversation.id
+                                        ? "active"
+                                        : ""
+                                        }`}
+                                >
+                                    <button
+                                        className="conversation-select"
+                                        onClick={() =>
+                                            onSelectConversation(conversation.id)
+                                        }
+                                        disabled={conversationLoading || loading}
+                                        title={conversation.title}
+                                    >
+                                        <span className="conversation-indicator" />
+
+                                        <span className="conversation-details">
+                                            <strong>
+                                                {conversation.title}
+                                            </strong>
+
+                                            <small>
+                                                {new Date(
+                                                    conversation.updated_at * 1000
+                                                ).toLocaleDateString()}
+                                            </small>
+                                        </span>
+                                    </button>
+
+                                    <div className="conversation-actions">
+
+                                        <button
+                                            title="Rename conversation"
+                                            aria-label="Rename conversation"
+                                            onClick={() =>
+                                                startRename(conversation)
+                                            }
+                                            disabled={loading || conversationLoading}
+                                        >
+                                            ✎
+                                        </button>
+
+                                        <button
+                                            title="Delete conversation"
+                                            aria-label="Delete conversation"
+                                            onClick={() =>
+                                                startDelete(conversation.id)
+                                            }
+                                            disabled={loading || conversationLoading}
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+
+                                    {/* INLINE RENAME */}
+
+                                    {renamingConversationId === conversation.id && (
+                                        <div className="conversation-edit">
+                                            <input
+                                                autoFocus
+                                                value={renameTitle}
+                                                onChange={event =>
+                                                    setRenameTitle(event.target.value)
+                                                }
+                                                onKeyDown={event => {
+                                                    if (event.key === "Enter") {
+                                                        confirmRename();
+                                                    }
+
+                                                    if (event.key === "Escape") {
+                                                        cancelRename();
+                                                    }
+                                                }}
+                                                placeholder="Conversation name"
+                                            />
+
+                                            <div className="conversation-edit-actions">
+                                                <button
+                                                    onClick={confirmRename}
+                                                    disabled={!renameTitle.trim()}
+                                                >
+                                                    Save
+                                                </button>
+
+                                                <button onClick={cancelRename}>
+                                                    Cancel
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* INLINE DELETE CONFIRMATION */}
+
+                                    {deletingConversationId === conversation.id && (
+                                        <div className="conversation-delete-confirm">
+                                            <p>
+                                                Delete this conversation?
+                                            </p>
+
+                                            <div className="conversation-edit-actions">
+                                                <button
+                                                    onClick={confirmDelete}
+                                                >
+                                                    Delete
+                                                </button>
+
+                                                <button onClick={cancelDelete}>
+                                                    Cancel
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
                         </div>
 
                         <div className="sidebar-footer">
@@ -381,6 +734,8 @@ export default function ChatPanel({
                     </aside>
                 )}
 
+                {/* MAIN CHAT */}
+
                 <main className="chat-main">
 
                     {modelsError && (
@@ -388,6 +743,8 @@ export default function ChatPanel({
                             {modelsError}
                         </div>
                     )}
+
+                    {/* MODEL SELECTOR */}
 
                     <div className="model-toolbar">
                         <div className="model-selector">
@@ -433,7 +790,13 @@ export default function ChatPanel({
                         </button>
                     </div>
 
-                    <section className="chat-messages">
+                    {/* MESSAGES */}
+
+                    <section
+                        className="chat-messages"
+                        ref={messagesContainerRef}
+                        onScroll={handleMessagesScroll}
+                    >
 
                         {messages.length === 0 && (
                             <div className="chat-empty">
@@ -486,36 +849,54 @@ export default function ChatPanel({
                                     </div>
 
                                     <div className="message-bubble">
-                                        {message.content}
+                                        {message.role === "assistant" ? (
+                                            <MarkdownMessage
+                                                content={message.content}
+                                            />
+                                        ) : (
+                                            message.content
+                                        )}
                                     </div>
                                 </div>
                             </article>
                         ))}
 
-                        {loading && (
-                            <article className="chat-message assistant">
-                                <div className="message-avatar">E</div>
+                        {/* THINKING INDICATOR */}
 
-                                <div className="message-body">
-                                    <div className="message-meta">
-                                        <span>EvolveAI</span>
-                                    </div>
+                        {loading &&
+                            messages[messages.length - 1]?.role !== "assistant" && (
+                                <article className="chat-message assistant">
+                                    <div className="message-avatar">E</div>
 
-                                    <div className="message-bubble thinking">
-                                        <span className="thinking-dot" />
-                                        <span className="thinking-dot" />
-                                        <span className="thinking-dot" />
+                                    <div className="message-body">
+                                        <div className="message-meta">
+                                            <span>EvolveAI</span>
+                                        </div>
+
+                                        <div className="message-bubble thinking">
+                                            <span className="thinking-dot" />
+                                            <span className="thinking-dot" />
+                                            <span className="thinking-dot" />
+                                        </div>
                                     </div>
-                                </div>
-                            </article>
-                        )}
+                                </article>
+                            )}
+
+                        <div
+                            ref={bottomAnchorRef}
+                            aria-hidden="true"
+                        />
                     </section>
+
+                    {/* CHAT ERROR */}
 
                     {error && (
                         <div className="chat-error" role="alert">
                             {error}
                         </div>
                     )}
+
+                    {/* CHAT COMPOSER */}
 
                     <footer className="chat-composer">
                         <div className="composer-box">
@@ -566,4 +947,3 @@ export default function ChatPanel({
         </div>
     );
 }
-

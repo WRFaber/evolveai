@@ -59,7 +59,10 @@ fn returns_none_when_no_profiles_exist() {
 fn initializes_hardware_profile_schema() {
     let database = Database::open(":memory:").unwrap();
 
-    assert_eq!(CURRENT_SCHEMA_VERSION, 2);
+    assert_eq!(
+        database.schema_version().unwrap(),
+        evolveai_database::CURRENT_SCHEMA_VERSION
+    );
 
     assert!(database.list_hardware_profiles().unwrap().is_empty());
 }

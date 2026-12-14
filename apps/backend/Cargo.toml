@@ -1,0 +1,18 @@
+
+[package]
+name = "evolveai-backend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+evolveai-hardware = { path = "../../crates/hardware" }
+evolveai-agent = { path = "../../crates/agent" }
+evolveai-llm = { path = "../../crates/llm" }
+evolveai-capabilities = { path = "../../crates/capabilities" }
+evolveai-model-manager = { path = "../../crates/model_manager" }
+evolveai-database = { path = "../../crates/database" }

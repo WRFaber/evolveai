@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 import { spawn, ChildProcessWithoutNullStreams } from "child_process";
 import { createInterface } from "readline";
 import * as path from "path";
+import * as fs from "fs";
 
 class BackendClient {
     private process?: ChildProcessWithoutNullStreams;
@@ -13,11 +14,13 @@ class BackendClient {
         {
             resolve: (value: unknown) => void;
             reject: (error: Error) => void;
+            onChunk?: (content: string) => void;
         }
     >();
 
     constructor(
         private readonly workspaceRoot: string,
+        private readonly databasePath: string,
         private readonly output: vscode.OutputChannel
     ) { }
 
@@ -37,7 +40,10 @@ class BackendClient {
 
         this.output.appendLine(`Starting backend: ${executable}`);
 
-        this.process = spawn(executable, [], {
+        this.process = spawn(executable, [
+            "--database-path",
+            this.databasePath
+        ], {
             stdio: ["pipe", "pipe", "pipe"]
         });
 
@@ -50,6 +56,21 @@ class BackendClient {
         reader.on("line", line => {
             try {
                 const response = JSON.parse(line);
+
+                // Handle streaming notifications.
+                if (response.method === "chat.chunk") {
+                    const id = response.params?.id;
+                    const content = response.params?.content;
+
+                    const request = this.pending.get(id);
+
+                    if (request && typeof content === "string") {
+                        request.onChunk?.(content);
+                    }
+
+                    return;
+                }
+
                 const id = response.id;
                 const request = this.pending.get(id);
 
@@ -104,7 +125,8 @@ class BackendClient {
 
     async request(
         method: string,
-        params?: Record<string, unknown>
+        params?: Record<string, unknown>,
+        onChunk?: (content: string) => void
     ): Promise<unknown> {
         this.start();
 
@@ -115,7 +137,11 @@ class BackendClient {
         const id = this.nextId++;
 
         return new Promise((resolve, reject) => {
-            this.pending.set(id, { resolve, reject });
+            this.pending.set(id, {
+                resolve,
+                reject,
+                onChunk
+            });
 
             const message = JSON.stringify({
                 jsonrpc: "2.0",
@@ -200,16 +226,138 @@ class DashboardProvider implements vscode.WebviewViewProvider {
                     const result = await this.backend.request(
                         "chat.send",
                         {
+                            conversation_id: message.conversationId,
                             model: message.model,
-                            messages: message.messages
+                            messages: message.messages,
+                            priorities: message.priorities
+                        },
+                        (content: string) => {
+                            view.webview.postMessage({
+                                command: "chatChunk",
+                                conversationId: message.conversationId,
+                                requestId: message.requestId,
+                                content
+                            });
                         }
                     );
 
                     view.webview.postMessage({
                         command: "chatResult",
+                        conversationId: message.conversationId,
+                        requestId: message.requestId,
                         result
                     });
+
+                    return;
                 }
+
+                if (message.command === "copyText") {
+                    if (typeof message.text === "string") {
+                        await vscode.env.clipboard.writeText(message.text);
+                    }
+
+                    return;
+                }
+
+                if (message.command === "conversations") {
+                    const result = await this.backend.request(
+                        "conversation.list"
+                    );
+
+                    view.webview.postMessage({
+                        command: "conversationsResult",
+                        result
+                    });
+
+                    return;
+                }
+
+                if (message.command === "loadConversation") {
+                    const result = await this.backend.request(
+                        "conversation.get",
+                        {
+                            conversation_id: message.conversationId
+                        }
+                    );
+
+                    view.webview.postMessage({
+                        command: "conversationLoaded",
+                        conversationId: message.conversationId,
+                        requestId: message.requestId,
+                        result
+                    });
+
+                    return;
+                }
+
+                if (message.command === "createConversation") {
+                    const result = await this.backend.request(
+                        "conversation.create",
+                        {
+                            title: message.title
+                        }
+                    );
+
+                    view.webview.postMessage({
+                        command: "conversationCreated",
+                        result
+                    });
+
+                    return;
+                }
+
+                if (message.command === "renameConversation") {
+                    const result = await this.backend.request(
+                        "conversation.rename",
+                        {
+                            conversation_id: message.conversationId,
+                            title: message.title
+                        }
+                    );
+
+                    view.webview.postMessage({
+                        command: "conversationRenamed",
+                        conversationId: message.conversationId,
+                        result
+                    });
+
+                    return;
+                }
+
+                if (message.command === "deleteConversation") {
+                    const result = await this.backend.request(
+                        "conversation.delete",
+                        {
+                            conversation_id: message.conversationId
+                        }
+                    );
+
+                    view.webview.postMessage({
+                        command: "conversationDeleted",
+                        conversationId: message.conversationId,
+                        result
+                    });
+
+                    return;
+                }
+
+                if (message.command === "searchConversations") {
+                    const result = await this.backend.request(
+                        "conversation.search",
+                        {
+                            query: message.query
+                        }
+                    );
+
+                    view.webview.postMessage({
+                        command: "conversationSearchResult",
+                        requestId: message.requestId,
+                        result
+                    });
+
+                    return;
+                }
+
             } catch (error) {
                 view.webview.postMessage({
                     command: "error",
@@ -281,8 +429,24 @@ export function activate(context: vscode.ExtensionContext): void {
         "../.."
     );
 
-    const backend = new BackendClient(workspaceRoot, output);
+    const storageDirectory = context.globalStorageUri.fsPath;
 
+    fs.mkdirSync(storageDirectory, {
+        recursive: true
+    });
+
+    const databasePath = path.join(
+        storageDirectory,
+        "evolveai.db"
+    );
+
+    output.appendLine(`Database location: ${databasePath}`);
+
+    const backend = new BackendClient(
+        workspaceRoot,
+        databasePath,
+        output
+    );
     const provider = new DashboardProvider(
         backend,
         context.extensionUri

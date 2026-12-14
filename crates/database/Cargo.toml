@@ -7,5 +7,6 @@ license.workspace = true
 [dependencies]
 rusqlite.workspace = true
 directories.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 evolveai-hardware = { path = "../hardware" }

@@ -1,4 +1,17 @@
+export interface Conversation {
+    id: number;
+    title: string;
+    created_at: number;
+    updated_at: number;
+}
 
+export interface PersistedMessage {
+    id: number;
+    conversation_id: number;
+    role: "system" | "user" | "assistant" | "tool";
+    content: string;
+    created_at: number;
+}
 export interface HardwareProfile {
     operating_system: string;
     os_version: string | null;

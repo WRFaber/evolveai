@@ -7,6 +7,7 @@ pub enum DatabaseError {
     Serialization(serde_json::Error),
     ApplicationDataDirectoryUnavailable,
     UnsupportedSchemaVersion(i64),
+    InvalidMessageRole(String),
 }
 
 impl fmt::Display for DatabaseError {
@@ -22,6 +23,9 @@ impl fmt::Display for DatabaseError {
             }
             Self::UnsupportedSchemaVersion(version) => {
                 write!(f, "Unsupported database schema version: {version}")
+            }
+            Self::InvalidMessageRole(role) => {
+                write!(f, "Invalid conversation message role: {role}")
             }
         }
     }

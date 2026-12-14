@@ -45,6 +45,14 @@ pub trait LlmClient: Send + Sync {
         messages: Vec<LlmMessage>,
         tools: Vec<LlmTool>,
     ) -> Result<LlmResponse, String>;
+
+    async fn chat_stream(
+        &self,
+        model: &str,
+        messages: Vec<LlmMessage>,
+        tools: Vec<LlmTool>,
+        on_chunk: &mut (dyn FnMut(String) + Send),
+    ) -> Result<LlmResponse, String>;
 }
 
 /// Ollama implementation of the common LLM interface.
@@ -113,6 +121,78 @@ impl LlmClient for OllamaLlmClient {
         };
 
         let response = self.client.chat(request).await?;
+
+        let tool_calls = response
+            .message
+            .tool_calls
+            .into_iter()
+            .map(|call| LlmToolCall {
+                name: call.function.name,
+                arguments: call.function.arguments,
+            })
+            .collect();
+
+        Ok(LlmResponse {
+            content: response.message.content,
+            tool_calls,
+        })
+    }
+
+    async fn chat_stream(
+        &self,
+        model: &str,
+        messages: Vec<LlmMessage>,
+        tools: Vec<LlmTool>,
+        on_chunk: &mut (dyn FnMut(String) + Send),
+    ) -> Result<LlmResponse, String> {
+        let messages = messages
+            .into_iter()
+            .map(|message| evolveai_provider_ollama::ChatMessage {
+                role: message.role,
+                content: message.content,
+                tool_calls: message
+                    .tool_calls
+                    .into_iter()
+                    .map(|call| evolveai_provider_ollama::ToolCall {
+                        function: evolveai_provider_ollama::ToolCallFunction {
+                            name: call.name,
+                            arguments: call.arguments,
+                        },
+                    })
+                    .collect(),
+                tool_name: message.tool_name,
+            })
+            .collect();
+
+        let tools = if tools.is_empty() {
+            None
+        } else {
+            Some(
+                tools
+                    .into_iter()
+                    .map(|tool| evolveai_provider_ollama::ToolDefinition {
+                        tool_type: "function".to_string(),
+                        function: evolveai_provider_ollama::ToolFunction {
+                            name: tool.name,
+                            description: tool.description,
+                            parameters: tool.parameters,
+                        },
+                    })
+                    .collect(),
+            )
+        };
+
+        let request = evolveai_provider_ollama::ChatRequest {
+            model: model.to_string(),
+            messages,
+            tools,
+            stream: true,
+        };
+
+        let response = self
+            .client
+            .chat_stream(request, |chunk| on_chunk(chunk))
+            .await?;
 
         let tool_calls = response
             .message
