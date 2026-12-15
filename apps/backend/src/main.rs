@@ -236,12 +236,21 @@ fn handle_conversation_request(method: &str, params: &Value, database: &Database
             };
 
             match database.rename_conversation(id, title) {
-                Ok(true) => json!({
-                    "success": true
-                }),
+                Ok(true) => match database.get_conversation(id) {
+                    Ok(Some(conversation)) => json!({
+                        "success": true,
+                        "conversation": conversation
+                    }),
+                    Ok(None) => json!({
+                        "error": "Conversation not found after rename."
+                    }),
+                    Err(error) => database_error(error),
+                },
+
                 Ok(false) => json!({
                     "error": "Conversation not found or title unchanged."
                 }),
+
                 Err(error) => database_error(error),
             }
         }

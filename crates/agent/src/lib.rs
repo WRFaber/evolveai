@@ -2,11 +2,14 @@ use evolveai_capabilities::CapabilityDispatcher;
 use evolveai_llm::{LlmClient, LlmMessage, LlmTool};
 use serde_json::Value;
 
+pub use context::{ContextConfig, ContextManager};
+
 pub struct Agent {
     llm: Box<dyn LlmClient>,
     dispatcher: CapabilityDispatcher,
     model: String,
     max_iterations: usize,
+    context_manager: ContextManager,
 }
 
 impl Agent {
@@ -14,12 +17,14 @@ impl Agent {
         llm: Box<dyn LlmClient>,
         dispatcher: CapabilityDispatcher,
         model: impl Into<String>,
+        context_manager: ContextManager::default(),
     ) -> Self {
         Self {
             llm,
             dispatcher,
             model: model.into(),
             max_iterations: 8,
+            context_manager: ContextManager::default(),
         }
     }
 
@@ -36,9 +41,11 @@ impl Agent {
             .collect::<Vec<_>>();
 
         for _ in 0..self.max_iterations {
+            let context = self.context_manager.prepare_context(messages)?;
+
             let response = self
                 .llm
-                .chat(&self.model, messages.clone(), tools.clone())
+                .chat(&self.model, context.messages, tools.clone())
                 .await?;
 
             if response.tool_calls.is_empty() {
@@ -105,9 +112,11 @@ impl Agent {
         let mut final_content = String::new();
 
         for _ in 0..self.max_iterations {
+            let context = self.context_manager.prepare_context(messages)?;
+
             let response = self
                 .llm
-                .chat_stream(&self.model, messages.clone(), tools.clone(), &mut on_chunk)
+                .chat_stream(&self.model, context.messages, tools.clone(), &mut on_chunk)
                 .await?;
 
             if response.tool_calls.is_empty() {

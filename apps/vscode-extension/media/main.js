@@ -53618,15 +53618,6 @@
         "Context Engine integration is pending. Priority selections are retained locally."
       );
     };
-    const lastMessage = messages[messages.length - 1];
-    console.log(
-      "RENDER:",
-      Date.now(),
-      "Characters:",
-      lastMessage?.content?.length,
-      "Content:",
-      lastMessage?.content
-    );
     return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "chat-workspace", children: [
       /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("header", { className: "workspace-header", children: [
         /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "header-left", children: [
@@ -53836,45 +53827,47 @@
               {
                 className: `sidebar-conversation ${activeConversationId === conversation.id ? "active" : ""}`,
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
-                    "button",
-                    {
-                      className: "conversation-select",
-                      onClick: () => onSelectConversation(conversation.id),
-                      disabled: conversationLoading || loading,
-                      title: conversation.title,
-                      children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "conversation-indicator" }),
-                        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "conversation-details", children: [
-                          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("strong", { children: conversation.title }),
-                          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("small", { children: new Date(
-                            conversation.updated_at * 1e3
-                          ).toLocaleDateString() })
-                        ] })
-                      ]
-                    }
-                  ),
-                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "conversation-actions", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "conversation-main-row", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
                       "button",
                       {
-                        title: "Rename conversation",
-                        "aria-label": "Rename conversation",
-                        onClick: () => startRename(conversation),
-                        disabled: loading || conversationLoading,
-                        children: "\u270E"
+                        className: "conversation-select",
+                        onClick: () => onSelectConversation(conversation.id),
+                        disabled: conversationLoading || loading,
+                        title: conversation.title,
+                        children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "conversation-indicator" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "conversation-details", children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("strong", { children: conversation.title }),
+                            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("small", { children: new Date(
+                              conversation.updated_at * 1e3
+                            ).toLocaleDateString() })
+                          ] })
+                        ]
                       }
                     ),
-                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
-                      "button",
-                      {
-                        title: "Delete conversation",
-                        "aria-label": "Delete conversation",
-                        onClick: () => startDelete(conversation.id),
-                        disabled: loading || conversationLoading,
-                        children: "\xD7"
-                      }
-                    )
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "conversation-actions", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+                        "button",
+                        {
+                          title: "Rename conversation",
+                          "aria-label": "Rename conversation",
+                          onClick: () => startRename(conversation),
+                          disabled: loading || conversationLoading,
+                          children: "\u270E"
+                        }
+                      ),
+                      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+                        "button",
+                        {
+                          title: "Delete conversation",
+                          "aria-label": "Delete conversation",
+                          onClick: () => startDelete(conversation.id),
+                          disabled: loading || conversationLoading,
+                          children: "\xD7"
+                        }
+                      )
+                    ] })
                   ] }),
                   renamingConversationId === conversation.id && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "conversation-edit", children: [
                     /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
@@ -54168,7 +54161,6 @@
     };
     (0, import_react5.useEffect)(() => {
       const handleMessage = (event) => {
-        console.log("APP RECEIVED MESSAGE:", event.data);
         const message = event.data;
         if (!message || typeof message.command !== "string") {
           return;
@@ -54178,9 +54170,6 @@
           setStatus("Hardware scan completed");
           setLoading(false);
           return;
-        }
-        if (message.command === "streamTest") {
-          console.log("STREAM TEST RECEIVED:", message.content);
         }
         if (message.command === "modelsResult") {
           if (!Array.isArray(message.result)) {
@@ -54203,43 +54192,29 @@
           return;
         }
         if (message.command === "chatChunk") {
-          console.log(
-            `[STREAM ${Date.now()}]`,
-            "Conversation:",
-            message.conversationId,
-            "Content:",
-            JSON.stringify(message.content)
-          );
           if (message.conversationId !== activeConversationIdRef.current) {
-            console.warn("CHUNK REJECTED: ID mismatch");
             return;
           }
-          if (typeof message.content === "string") {
-            console.log(
-              "BEFORE STATE UPDATE:",
-              message.content
-            );
-            setMessages((previous3) => {
-              const updated = [...previous3];
-              const last = updated[updated.length - 1];
-              if (last?.role === "assistant") {
-                updated[updated.length - 1] = {
-                  ...last,
-                  content: last.content + message.content
-                };
-              } else {
-                updated.push({
-                  role: "assistant",
-                  content: message.content
-                });
-              }
-              console.log(
-                "AFTER STATE UPDATE:",
-                updated[updated.length - 1].content.length
-              );
-              return updated;
-            });
+          if (typeof message.content !== "string") {
+            return;
           }
+          setMessages((previous3) => {
+            const updated = [...previous3];
+            const last = updated[updated.length - 1];
+            if (last?.role === "assistant") {
+              updated[updated.length - 1] = {
+                ...last,
+                content: last.content + message.content
+              };
+            } else {
+              updated.push({
+                role: "assistant",
+                content: message.content
+              });
+            }
+            return updated;
+          });
+          return;
         }
         if (message.command === "chatResult") {
           if (message.conversationId !== activeConversationIdRef.current) {
@@ -54408,10 +54383,6 @@
         }
       };
       window.addEventListener("message", handleMessage);
-      console.log("APP MESSAGE LISTENER REGISTERED");
-      vscode.postMessage({
-        command: "webviewReady"
-      });
       loadModels();
       refreshConversations();
       return () => {

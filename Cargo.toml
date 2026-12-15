@@ -19,7 +19,7 @@ members = [
     "providers/ollama",
     "crates/capabilities",
     "crates/llm",
-    "crates/agent",
+    "crates/agent", "crates/context_manager",
 ]
 
 [workspace.package]

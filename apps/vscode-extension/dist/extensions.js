@@ -52,9 +52,6 @@ class BackendClient {
         this.databasePath = databasePath;
         this.output = output;
     }
-    log(message) {
-        this.output.appendLine(message);
-    }
     start() {
         if (this.process && !this.process.killed) {
             return;
@@ -78,11 +75,9 @@ class BackendClient {
                 const response = JSON.parse(line);
                 // Handle streaming notifications.
                 if (response.method === "chat.chunk") {
-                    this.output.appendLine(`STREAM RECEIVED: ${JSON.stringify(response)}`);
                     const id = response.params?.id;
                     const content = response.params?.content;
                     const request = this.pending.get(id);
-                    this.output.appendLine(`STREAM REQUEST ID: ${id}, FOUND: ${!!request}`);
                     if (request && typeof content === "string") {
                         request.onChunk?.(content);
                     }
@@ -172,21 +167,8 @@ class DashboardProvider {
         const scriptUri = view.webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, "media", "main.js"));
         const styleUri = view.webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, "media", "main.css"));
         view.webview.html = this.getHtml(view.webview, scriptUri, styleUri);
-        view.webview.postMessage({
-            command: "streamTest",
-            content: "Testing webview communication"
-        });
         view.webview.onDidReceiveMessage(async (message) => {
             try {
-                if (message.command === "webviewReady") {
-                    this.backend.log("WEBVIEW READY: React listener registered");
-                    const delivered = await view.webview.postMessage({
-                        command: "streamTest",
-                        content: "Webview communication confirmed"
-                    });
-                    this.backend.log(`STREAM TEST DELIVERY RESULT: ${delivered}`);
-                    return;
-                }
                 if (message.command === "scan") {
                     const result = await this.backend.request("hardware.scan");
                     view.webview.postMessage({
@@ -210,10 +192,10 @@ class DashboardProvider {
                         messages: message.messages,
                         priorities: message.priorities
                     }, (content) => {
-                        this.backend.log(`FORWARDING CHUNK TO WEBVIEW: ${JSON.stringify(content)}`);
                         view.webview.postMessage({
                             command: "chatChunk",
                             conversationId: message.conversationId,
+                            requestId: message.requestId,
                             content
                         });
                     });

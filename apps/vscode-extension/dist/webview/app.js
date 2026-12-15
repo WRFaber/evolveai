@@ -116,7 +116,6 @@ function App() {
     };
     (0, react_1.useEffect)(() => {
         const handleMessage = (event) => {
-            console.log("APP RECEIVED MESSAGE:", event.data);
             const message = event.data;
             if (!message || typeof message.command !== "string") {
                 return;
@@ -129,9 +128,6 @@ function App() {
                 setStatus("Hardware scan completed");
                 setLoading(false);
                 return;
-            }
-            if (message.command === "streamTest") {
-                console.log("STREAM TEST RECEIVED:", message.content);
             }
             // ----------------------------------------
             // MODELS
@@ -157,33 +153,31 @@ function App() {
             // CHAT STREAMING
             // ----------------------------------------
             if (message.command === "chatChunk") {
-                console.log(`[STREAM ${Date.now()}]`, "Conversation:", message.conversationId, "Content:", JSON.stringify(message.content));
                 if (message.conversationId !==
                     activeConversationIdRef.current) {
-                    console.warn("CHUNK REJECTED: ID mismatch");
                     return;
                 }
-                if (typeof message.content === "string") {
-                    console.log("BEFORE STATE UPDATE:", message.content);
-                    setMessages(previous => {
-                        const updated = [...previous];
-                        const last = updated[updated.length - 1];
-                        if (last?.role === "assistant") {
-                            updated[updated.length - 1] = {
-                                ...last,
-                                content: last.content + message.content
-                            };
-                        }
-                        else {
-                            updated.push({
-                                role: "assistant",
-                                content: message.content
-                            });
-                        }
-                        console.log("AFTER STATE UPDATE:", updated[updated.length - 1].content.length);
-                        return updated;
-                    });
+                if (typeof message.content !== "string") {
+                    return;
                 }
+                setMessages(previous => {
+                    const updated = [...previous];
+                    const last = updated[updated.length - 1];
+                    if (last?.role === "assistant") {
+                        updated[updated.length - 1] = {
+                            ...last,
+                            content: last.content + message.content
+                        };
+                    }
+                    else {
+                        updated.push({
+                            role: "assistant",
+                            content: message.content
+                        });
+                    }
+                    return updated;
+                });
+                return;
             }
             // ----------------------------------------
             // CHAT COMPLETION
@@ -381,10 +375,6 @@ function App() {
             }
         };
         window.addEventListener("message", handleMessage);
-        console.log("APP MESSAGE LISTENER REGISTERED");
-        vscode.postMessage({
-            command: "webviewReady"
-        });
         loadModels();
         refreshConversations();
         return () => {

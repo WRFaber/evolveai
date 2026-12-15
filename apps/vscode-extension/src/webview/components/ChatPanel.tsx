@@ -617,54 +617,56 @@ export default function ChatPanel({
                                         : ""
                                         }`}
                                 >
-                                    <button
-                                        className="conversation-select"
-                                        onClick={() =>
-                                            onSelectConversation(conversation.id)
-                                        }
-                                        disabled={conversationLoading || loading}
-                                        title={conversation.title}
-                                    >
-                                        <span className="conversation-indicator" />
-
-                                        <span className="conversation-details">
-                                            <strong>
-                                                {conversation.title}
-                                            </strong>
-
-                                            <small>
-                                                {new Date(
-                                                    conversation.updated_at * 1000
-                                                ).toLocaleDateString()}
-                                            </small>
-                                        </span>
-                                    </button>
-
-                                    <div className="conversation-actions">
-
+                                    <div className="conversation-main-row">
                                         <button
-                                            title="Rename conversation"
-                                            aria-label="Rename conversation"
+                                            className="conversation-select"
                                             onClick={() =>
-                                                startRename(conversation)
+                                                onSelectConversation(conversation.id)
                                             }
-                                            disabled={loading || conversationLoading}
+                                            disabled={conversationLoading || loading}
+                                            title={conversation.title}
                                         >
-                                            ✎
+                                            <span className="conversation-indicator" />
+
+                                            <span className="conversation-details">
+                                                <strong>
+                                                    {conversation.title}
+                                                </strong>
+
+                                                <small>
+                                                    {new Date(
+                                                        conversation.updated_at * 1000
+                                                    ).toLocaleDateString()}
+                                                </small>
+                                            </span>
                                         </button>
 
-                                        <button
-                                            title="Delete conversation"
-                                            aria-label="Delete conversation"
-                                            onClick={() =>
-                                                startDelete(conversation.id)
-                                            }
-                                            disabled={loading || conversationLoading}
-                                        >
-                                            ×
-                                        </button>
+                                        <div className="conversation-actions">
+
+                                            <button
+                                                title="Rename conversation"
+                                                aria-label="Rename conversation"
+                                                onClick={() =>
+                                                    startRename(conversation)
+                                                }
+                                                disabled={loading || conversationLoading}
+                                            >
+                                                ✎
+                                            </button>
+
+                                            <button
+                                                title="Delete conversation"
+                                                aria-label="Delete conversation"
+                                                onClick={() =>
+                                                    startDelete(conversation.id)
+                                                }
+                                                disabled={loading || conversationLoading}
+                                            >
+                                                ×
+                                            </button>
+
+                                        </div>
                                     </div>
-
                                     {/* INLINE RENAME */}
 
                                     {renamingConversationId === conversation.id && (

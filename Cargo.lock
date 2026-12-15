@@ -438,6 +438,7 @@ name = "evolveai-agent"
 version = "0.1.0"
 dependencies = [
  "evolveai-capabilities",
+ "evolveai-context-manager",
  "evolveai-llm",
  "serde",
  "serde_json",
@@ -476,6 +477,14 @@ name = "evolveai-compatibility"
 version = "0.1.0"
 dependencies = [
  "evolveai-hardware",
+]
+
+[[package]]
+name = "evolveai-context-manager"
+version = "0.1.0"
+dependencies = [
+ "evolveai-llm",
+ "serde",
 ]
 
 [[package]]

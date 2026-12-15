@@ -11,3 +11,4 @@ serde_json.workspace = true
 evolveai-llm = { path = "../llm" }
 evolveai-capabilities = { path = "../capabilities" }
 tokio.workspace = true
+evolveai-context-manager = { path = "../context_manager" }

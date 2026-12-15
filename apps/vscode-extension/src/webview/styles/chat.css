@@ -1529,3 +1529,156 @@
 .conversation-actions button:hover {
     opacity: 1;
 }
+
+
+/* =========================================
+   CONVERSATION ACTIONS - IMPROVED LAYOUT
+   ========================================= */
+
+.sidebar-conversation {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    gap: 8px;
+    padding: 9px;
+}
+
+/* Conversation title and action icons */
+.conversation-select {
+    flex: 1;
+    min-width: 0;
+}
+
+.conversation-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 3px;
+}
+
+.conversation-actions button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 27px;
+    height: 27px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--vscode-descriptionForeground);
+    cursor: pointer;
+    opacity: 0.8;
+}
+
+.conversation-actions button:hover {
+    opacity: 1;
+    background: var(--vscode-toolbar-hoverBackground);
+    border-color: var(--vscode-widget-border);
+}
+
+/* Rename panel */
+.conversation-edit {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    gap: 9px;
+    padding: 10px;
+    border: 1px solid var(--vscode-focusBorder);
+    border-radius: 7px;
+    background: var(--vscode-editor-background);
+}
+
+.conversation-edit input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 9px 10px;
+    border: 1px solid var(--vscode-input-border);
+    border-radius: 5px;
+    outline: none;
+    background: var(--vscode-input-background);
+    color: var(--vscode-input-foreground);
+    font: inherit;
+    font-size: 11px;
+}
+
+.conversation-edit input:focus {
+    border-color: var(--vscode-focusBorder);
+}
+
+/* Shared action buttons */
+.conversation-edit-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.conversation-edit-actions button {
+    flex: 1;
+    min-width: 0;
+    min-height: 30px;
+    padding: 6px 10px;
+    border-radius: 5px;
+    font-size: 10px;
+}
+
+/* First button is the primary action */
+.conversation-edit-actions button:first-child {
+    background: var(--vscode-button-background);
+    color: var(--vscode-button-foreground);
+}
+
+.conversation-edit-actions button:first-child:hover {
+    background: var(--vscode-button-hoverBackground);
+}
+
+/* Secondary action */
+.conversation-edit-actions button:last-child {
+    background: var(--vscode-button-secondaryBackground);
+    color: var(--vscode-button-secondaryForeground);
+}
+
+/* Delete confirmation */
+.conversation-delete-confirm {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    gap: 10px;
+    padding: 11px;
+    border: 1px solid var(--vscode-inputValidation-warningBorder, var(--vscode-widget-border));
+    border-radius: 7px;
+    background: var(--vscode-editor-background);
+}
+
+.conversation-delete-confirm p {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.conversation-delete-confirm .conversation-edit-actions button:first-child {
+    background: var(--vscode-errorForeground);
+    color: var(--vscode-editor-background);
+}
+
+.conversation-delete-confirm .conversation-edit-actions button:first-child:hover {
+    opacity: 0.85;
+}
+
+.conversation-main-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    gap: 5px;
+}
