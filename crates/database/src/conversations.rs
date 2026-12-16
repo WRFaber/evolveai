@@ -20,6 +20,8 @@ pub struct ConversationMessage {
     pub role: String,
     pub content: String,
     pub created_at: i64,
+    pub tool_calls_json: Option<String>,
+    pub tool_name: Option<String>,
 }
 
 fn timestamp() -> i64 {
@@ -128,6 +130,17 @@ impl Database {
         role: &str,
         content: &str,
     ) -> Result<ConversationMessage, DatabaseError> {
+        self.save_message_with_metadata(conversation_id, role, content, None, None)
+    }
+
+    pub fn save_message_with_metadata(
+        &self,
+        conversation_id: i64,
+        role: &str,
+        content: &str,
+        tool_calls_json: Option<&str>,
+        tool_name: Option<&str>,
+    ) -> Result<ConversationMessage, DatabaseError> {
         if !matches!(role, "system" | "user" | "assistant" | "tool") {
             return Err(DatabaseError::InvalidMessageRole(role.to_string()));
         }
@@ -138,15 +151,24 @@ impl Database {
 
         transaction.execute(
             "
-            INSERT INTO messages (
+        INSERT INTO messages (
+            conversation_id,
+            role,
+            content,
+            created_at,
+            tool_calls_json,
+            tool_name
+        )
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+        ",
+            params![
                 conversation_id,
                 role,
                 content,
-                created_at
-            )
-            VALUES (?1, ?2, ?3, ?4)
-            ",
-            params![conversation_id, role, content, now],
+                now,
+                tool_calls_json,
+                tool_name
+            ],
         )?;
 
         let message_id = transaction.last_insert_rowid();
@@ -162,27 +184,34 @@ impl Database {
 
         transaction.execute(
             "
-            UPDATE conversations
-            SET
-                title = CASE
-                    WHEN title = 'New Chat'
-                        AND ?1 = 'user'
-                        AND ?2 != ''
-                    THEN ?2
-                    ELSE title
-                END,
-                updated_at = ?3
-            WHERE id = ?4
-            ",
+        UPDATE conversations
+        SET
+            title = CASE
+                WHEN title = 'New Chat'
+                    AND ?1 = 'user'
+                    AND ?2 != ''
+                THEN ?2
+                ELSE title
+            END,
+            updated_at = ?3
+        WHERE id = ?4
+        ",
             params![role, generated_title, now, conversation_id],
         )?;
 
         let message = transaction.query_row(
             "
-            SELECT id, conversation_id, role, content, created_at
-            FROM messages
-            WHERE id = ?1
-            ",
+        SELECT
+            id,
+            conversation_id,
+            role,
+            content,
+            created_at,
+            tool_calls_json,
+            tool_name
+        FROM messages
+        WHERE id = ?1
+        ",
             [message_id],
             |row| {
                 Ok(ConversationMessage {
@@ -191,6 +220,8 @@ impl Database {
                     role: row.get(2)?,
                     content: row.get(3)?,
                     created_at: row.get(4)?,
+                    tool_calls_json: row.get(5)?,
+                    tool_name: row.get(6)?,
                 })
             },
         )?;
@@ -206,11 +237,18 @@ impl Database {
     ) -> Result<Vec<ConversationMessage>, DatabaseError> {
         let mut statement = self.connection.prepare(
             "
-            SELECT id, conversation_id, role, content, created_at
-            FROM messages
-            WHERE conversation_id = ?1
-            ORDER BY id ASC
-            ",
+    SELECT
+        id,
+        conversation_id,
+        role,
+        content,
+        created_at,
+        tool_calls_json,
+        tool_name
+    FROM messages
+    WHERE conversation_id = ?1
+    ORDER BY id ASC
+    ",
         )?;
 
         let rows = statement.query_map([conversation_id], |row| {
@@ -220,6 +258,8 @@ impl Database {
                 role: row.get(2)?,
                 content: row.get(3)?,
                 created_at: row.get(4)?,
+                tool_calls_json: row.get(5)?,
+                tool_name: row.get(6)?,
             })
         })?;
 

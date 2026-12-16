@@ -81,27 +81,27 @@ where
     // Resolve the conversation. Older frontend clients that do not
     // provide an ID automatically receive a new persistent conversation.
     let conversation_id = match params.get("conversation_id") {
-        Some(value) => match value.as_i64() {
-            Some(id) if id > 0 => match database.get_conversation(id) {
-                Ok(Some(_)) => id,
-                Ok(None) => {
-                    return json!({
-                        "error": "Conversation not found."
-                    });
-                }
-                Err(error) => return database_error(error),
-            },
-            _ => {
+    Some(value) => match value.as_i64() {
+        Some(id) if id > 0 => match database.get_conversation(id) {
+            Ok(Some(_)) => id,
+            Ok(None) => {
                 return json!({
-                    "error": "Invalid conversation_id."
+                    "error": "Conversation not found."
                 });
             }
-        },
-        None => match database.create_conversation(None) {
-            Ok(conversation) => conversation.id,
             Err(error) => return database_error(error),
         },
-    };
+        _ => {
+            return json!({
+                "error": "Invalid conversation_id."
+            });
+        }
+    },
+    None => match database.create_conversation(None) {
+        Ok(conversation) => conversation.id,
+        Err(error) => return database_error(error),
+    },
+};
 
     // Save only the latest user message. The frontend currently sends
     // the entire conversation with every request.
@@ -379,26 +379,65 @@ async fn main() {
         let result = if method == "chat.send" {
             let (tx, mut rx) = mpsc::unbounded_channel::<String>();
 
-            let chat_result = handle_chat(&params, &database, move |chunk| {
+            let chat = handle_chat(&params, &database, move |chunk| {
                 let _ = tx.send(chunk);
-            })
-            .await;
+            });
 
-            while let Some(content) = rx.recv().await {
-                let notification = json!({
-                    "jsonrpc": "2.0",
-                    "method": "chat.chunk",
-                    "params": {
-                        "id": id,
-                        "content": content
+            tokio::pin!(chat);
+
+            let chat_result = loop {
+                tokio::select! {
+                    result = &mut chat => {
+                        // Flush any remaining buffered chunks.
+                        while let Some(content) = rx.recv().await {
+                            let notification = json!({
+                                "jsonrpc": "2.0",
+                                "method": "chat.chunk",
+                                "params": {
+                                    "id": id.clone(),
+                                    "content": content
+                                }
+                            });
+
+                            if let Err(error) =
+                                write_json(&mut stdout, &notification).await
+                            {
+                                eprintln!("Streaming output error: {error}");
+                            }
+                        }
+
+                        break result;
                     }
-                });
 
-                if let Err(error) = write_json(&mut stdout, &notification).await {
-                    eprintln!("Streaming output error: {error}");
-                    break;
+                    chunk = rx.recv() => {
+                        match chunk {
+                            Some(content) => {
+                                let notification = json!({
+                                    "jsonrpc": "2.0",
+                                    "method": "chat.chunk",
+                                    "params": {
+                                        "id": id.clone(),
+                                        "content": content
+                                    }
+                                });
+
+                                if let Err(error) =
+                                    write_json(&mut stdout, &notification).await
+                                {
+                                    eprintln!("Streaming output error: {error}");
+                                    break json!({
+                                        "error": "Could not write streaming response."
+                                    });
+                                }
+                            }
+
+                            None => {
+                                break chat.await;
+                            }
+                        }
+                    }
                 }
-            }
+            };
 
             chat_result
         } else if method.starts_with("conversation.") {

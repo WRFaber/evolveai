@@ -116,3 +116,30 @@ fn reopening_database_preserves_existing_records() {
 
     std::fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn initializes_schema_version_four() {
+    let database = crate::Database::open(":memory:").unwrap();
+
+    assert_eq!(database.schema_version().unwrap(), 4);
+}
+
+#[test]
+fn preserves_messages_after_version_four_migration() {
+    let database = crate::Database::open(":memory:").unwrap();
+
+    let conversation = database
+        .create_conversation(Some("Migration Test"))
+        .unwrap();
+
+    database
+        .save_message(conversation.id, "user", "Original message")
+        .unwrap();
+
+    let messages = database.list_messages(conversation.id).unwrap();
+
+    assert_eq!(messages.len(), 1);
+    assert_eq!(messages[0].content, "Original message");
+    assert_eq!(messages[0].tool_calls_json, None);
+    assert_eq!(messages[0].tool_name, None);
+}

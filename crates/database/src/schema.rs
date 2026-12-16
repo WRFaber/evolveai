@@ -2,7 +2,7 @@ use rusqlite::Connection;
 
 use crate::error::DatabaseError;
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 3;
+pub const CURRENT_SCHEMA_VERSION: i64 = 4;
 
 pub fn initialize(connection: &Connection) -> Result<(), DatabaseError> {
     let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
@@ -69,6 +69,27 @@ pub fn initialize(connection: &Connection) -> Result<(), DatabaseError> {
 
             PRAGMA user_version = 3;
             ",
+        )?;
+
+        transaction.commit()?;
+    }
+
+    // Version 4: preserve assistant tool calls and tool responses.
+    let current_version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+
+    if current_version < 4 {
+        let transaction = connection.unchecked_transaction()?;
+
+        transaction.execute_batch(
+            "
+        ALTER TABLE messages
+        ADD COLUMN tool_calls_json TEXT;
+
+        ALTER TABLE messages
+        ADD COLUMN tool_name TEXT;
+
+        PRAGMA user_version = 4;
+        ",
         )?;
 
         transaction.commit()?;

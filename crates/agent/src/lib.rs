@@ -1,8 +1,6 @@
 use evolveai_capabilities::CapabilityDispatcher;
+use evolveai_context_manager::{ContextConfig, ContextManager};
 use evolveai_llm::{LlmClient, LlmMessage, LlmTool};
-use serde_json::Value;
-
-pub use context::{ContextConfig, ContextManager};
 
 pub struct Agent {
     llm: Box<dyn LlmClient>,
@@ -17,14 +15,13 @@ impl Agent {
         llm: Box<dyn LlmClient>,
         dispatcher: CapabilityDispatcher,
         model: impl Into<String>,
-        context_manager: ContextManager::default(),
     ) -> Self {
         Self {
             llm,
             dispatcher,
             model: model.into(),
             max_iterations: 8,
-            context_manager: ContextManager::default(),
+            context_manager: ContextManager::new(ContextConfig::default()),
         }
     }
 
@@ -59,7 +56,6 @@ impl Agent {
                 return Ok(response.content);
             }
 
-            // Preserve the assistant's complete tool-call message.
             messages.push(LlmMessage {
                 role: "assistant".to_string(),
                 content: response.content,
@@ -67,7 +63,6 @@ impl Agent {
                 tool_name: None,
             });
 
-            // Execute requested capabilities and return their results.
             for call in response.tool_calls {
                 let result = self.dispatcher.execute(&call.name, call.arguments).await;
 
@@ -87,7 +82,7 @@ impl Agent {
             }
         }
 
-        Err("Agent reached its maximum tool-call iterations. Check tool-call history.".to_string())
+        Err("Agent reached its maximum tool-call iterations.".to_string())
     }
 
     pub async fn chat_stream<F>(
@@ -109,8 +104,6 @@ impl Agent {
             })
             .collect::<Vec<_>>();
 
-        let mut final_content = String::new();
-
         for _ in 0..self.max_iterations {
             let context = self.context_manager.prepare_context(messages)?;
 
@@ -127,9 +120,7 @@ impl Agent {
                     tool_name: None,
                 });
 
-                final_content.push_str(&response.content);
-
-                return Ok(final_content);
+                return Ok(response.content);
             }
 
             messages.push(LlmMessage {

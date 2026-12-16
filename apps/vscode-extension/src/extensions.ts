@@ -228,8 +228,7 @@ class DashboardProvider implements vscode.WebviewViewProvider {
                         {
                             conversation_id: message.conversationId,
                             model: message.model,
-                            messages: message.messages,
-                            priorities: message.priorities
+                            message: message.content
                         },
                         (content: string) => {
                             view.webview.postMessage({
