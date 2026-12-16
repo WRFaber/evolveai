@@ -7,3 +7,4 @@ edition = "2024"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 evolveai-llm = { path = "../llm" }
+serde_json.workspace = true

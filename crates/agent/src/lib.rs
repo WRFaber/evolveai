@@ -88,10 +88,24 @@ impl Agent {
     pub async fn chat_stream<F>(
         &self,
         messages: &mut Vec<LlmMessage>,
-        mut on_chunk: F,
+        on_chunk: F,
     ) -> Result<String, String>
     where
         F: FnMut(String) + Send,
+    {
+        self.chat_stream_with_observer(messages, on_chunk, |_| Ok(()))
+            .await
+    }
+
+    pub async fn chat_stream_with_observer<F, P>(
+        &self,
+        messages: &mut Vec<LlmMessage>,
+        mut on_chunk: F,
+        mut on_message: P,
+    ) -> Result<String, String>
+    where
+        F: FnMut(String) + Send,
+        P: FnMut(&LlmMessage) -> Result<(), String>,
     {
         let tools = self
             .dispatcher
@@ -120,6 +134,8 @@ impl Agent {
                     tool_name: None,
                 });
 
+                on_message(messages.last().unwrap())?;
+
                 return Ok(response.content);
             }
 
@@ -129,6 +145,8 @@ impl Agent {
                 tool_calls: response.tool_calls.clone(),
                 tool_name: None,
             });
+
+            on_message(messages.last().unwrap())?;
 
             for call in response.tool_calls {
                 let result = self.dispatcher.execute(&call.name, call.arguments).await;
@@ -146,6 +164,8 @@ impl Agent {
                     tool_calls: Vec::new(),
                     tool_name: Some(call.name),
                 });
+
+                on_message(messages.last().unwrap())?;
             }
         }
 

@@ -228,7 +228,9 @@ class DashboardProvider implements vscode.WebviewViewProvider {
                         {
                             conversation_id: message.conversationId,
                             model: message.model,
-                            message: message.content
+                            message: message.messages
+                                .filter((item: any) => item.role === "user")
+                                .at(-1)?.content
                         },
                         (content: string) => {
                             view.webview.postMessage({

@@ -40,83 +40,76 @@ where
         }
     };
 
-    let input_messages = match params.get("messages").and_then(Value::as_array) {
-        Some(messages) if !messages.is_empty() => messages,
+    let user_content = match params.get("message").and_then(Value::as_str) {
+        Some(message) if !message.trim().is_empty() => message.trim().to_string(),
         _ => {
             return json!({
-                "error": "At least one conversation message is required."
+                "error": "A valid user message is required."
             });
         }
     };
 
-    let mut messages = Vec::new();
-
-    for message in input_messages {
-        let role = match message.get("role").and_then(Value::as_str) {
-            Some(role) if matches!(role, "system" | "user" | "assistant") => role.to_string(),
+    // Resolve the persistent conversation.
+    let conversation_id = match params.get("conversation_id") {
+        Some(value) => match value.as_i64() {
+            Some(id) if id > 0 => match database.get_conversation(id) {
+                Ok(Some(_)) => id,
+                Ok(None) => {
+                    return json!({
+                        "error": "Conversation not found."
+                    });
+                }
+                Err(error) => return database_error(error),
+            },
             _ => {
                 return json!({
-                    "error": "Invalid message role."
+                    "error": "Invalid conversation_id."
                 });
             }
-        };
-
-        let content = match message.get("content").and_then(Value::as_str) {
-            Some(content) => content.to_string(),
-            None => {
-                return json!({
-                    "error": "Every message must contain string content."
-                });
-            }
-        };
-
-        messages.push(LlmMessage {
-            role,
-            content,
-            tool_calls: Vec::new(),
-            tool_name: None,
-        });
-    }
-
-    // Resolve the conversation. Older frontend clients that do not
-    // provide an ID automatically receive a new persistent conversation.
-    let conversation_id = match params.get("conversation_id") {
-    Some(value) => match value.as_i64() {
-        Some(id) if id > 0 => match database.get_conversation(id) {
-            Ok(Some(_)) => id,
-            Ok(None) => {
-                return json!({
-                    "error": "Conversation not found."
-                });
-            }
+        },
+        None => match database.create_conversation(None) {
+            Ok(conversation) => conversation.id,
             Err(error) => return database_error(error),
         },
-        _ => {
-            return json!({
-                "error": "Invalid conversation_id."
-            });
-        }
-    },
-    None => match database.create_conversation(None) {
-        Ok(conversation) => conversation.id,
-        Err(error) => return database_error(error),
-    },
-};
-
-    // Save only the latest user message. The frontend currently sends
-    // the entire conversation with every request.
-    let latest_user_message = messages.iter().rev().find(|message| message.role == "user");
-
-    let Some(user_message) = latest_user_message else {
-        return json!({
-            "error": "A user message is required."
-        });
     };
 
-    if let Err(error) = database.save_message(conversation_id, "user", &user_message.content) {
+    // Reconstruct conversation history from SQLite.
+    let stored_messages = match database.list_messages(conversation_id) {
+        Ok(messages) => messages,
+        Err(error) => return database_error(error),
+    };
+
+    let mut messages = stored_messages
+        .into_iter()
+        .map(|message| {
+            let tool_calls = message
+                .tool_calls_json
+                .as_deref()
+                .and_then(|value| serde_json::from_str(value).ok())
+                .unwrap_or_default();
+
+            LlmMessage {
+                role: message.role,
+                content: message.content,
+                tool_calls,
+                tool_name: message.tool_name,
+            }
+        })
+        .collect::<Vec<_>>();
+
+    // Persist the new user message.
+    if let Err(error) = database.save_message(conversation_id, "user", &user_content) {
         return database_error(error);
     }
 
+    messages.push(LlmMessage {
+        role: "user".to_string(),
+        content: user_content,
+        tool_calls: Vec::new(),
+        tool_name: None,
+    });
+
+    // Initialize Ollama.
     let llm = match OllamaLlmClient::new(OLLAMA_ENDPOINT) {
         Ok(client) => Box::new(client),
         Err(error) => {
@@ -133,24 +126,38 @@ where
     let dispatcher = CapabilityDispatcher::new(registry);
     let agent = Agent::new(llm, dispatcher, model);
 
-    match agent.chat_stream(&mut messages, &mut on_chunk).await {
-        Ok(content) => {
-            // Only completed assistant responses are saved.
-            if let Err(error) = database.save_message(conversation_id, "assistant", &content) {
-                return json!({
-                    "error": format!(
-                        "Assistant response generated but could not be saved: {error}"
-                    ),
-                    "content": content,
-                    "conversation_id": conversation_id
-                });
-            }
+    match agent
+        .chat_stream_with_observer(&mut messages, &mut on_chunk, |message| {
+            let tool_calls_json = if message.tool_calls.is_empty() {
+                None
+            } else {
+                Some(
+                    serde_json::to_string(&message.tool_calls)
+                        .map_err(|error| error.to_string())?,
+                )
+            };
 
+            database
+                .save_message_with_metadata(
+                    conversation_id,
+                    &message.role,
+                    &message.content,
+                    tool_calls_json.as_deref(),
+                    message.tool_name.as_deref(),
+                )
+                .map_err(|error| error.to_string())?;
+
+            Ok(())
+        })
+        .await
+    {
+        Ok(content) => {
             json!({
                 "content": content,
                 "conversation_id": conversation_id
             })
         }
+
         Err(error) => json!({
             "error": error,
             "conversation_id": conversation_id

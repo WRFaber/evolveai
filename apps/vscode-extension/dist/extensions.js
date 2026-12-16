@@ -189,8 +189,9 @@ class DashboardProvider {
                     const result = await this.backend.request("chat.send", {
                         conversation_id: message.conversationId,
                         model: message.model,
-                        messages: message.messages,
-                        priorities: message.priorities
+                        message: message.messages
+                            .filter((item) => item.role === "user")
+                            .at(-1)?.content
                     }, (content) => {
                         view.webview.postMessage({
                             command: "chatChunk",

@@ -485,6 +485,7 @@ version = "0.1.0"
 dependencies = [
  "evolveai-llm",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
