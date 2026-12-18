@@ -60,3 +60,7 @@ dist/
 
 # Rust build artifacts
 target/
+# Extension build outputs
+apps/vscode-extension/media/
+apps/vscode-extension/bin/
+*.vsix
