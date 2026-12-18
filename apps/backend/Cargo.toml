@@ -16,3 +16,4 @@ evolveai-llm = { path = "../../crates/llm" }
 evolveai-capabilities = { path = "../../crates/capabilities" }
 evolveai-model-manager = { path = "../../crates/model_manager" }
 evolveai-database = { path = "../../crates/database" }
+evolveai-context-manager = { path = "../../crates/context_manager" }

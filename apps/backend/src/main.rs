@@ -1,13 +1,106 @@
 use evolveai_agent::Agent;
 use evolveai_capabilities::{CapabilityDispatcher, CapabilityRegistry, register_all_capabilities};
-use evolveai_database::Database;
-use evolveai_llm::{LlmMessage, OllamaLlmClient};
-
+use evolveai_context_manager::{
+    ContextConfig, ContextManager, MessagePriority, PrioritizedMessage,
+};
+use evolveai_database::{ContextPriority, Database, serialize_context};
+use evolveai_llm::{LlmClient, LlmMessage, OllamaLlmClient};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use tokio::io::{self, AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
 
-const OLLAMA_ENDPOINT: &str = "http://127.0.0.1:11434";
+const DEFAULT_OLLAMA_ENDPOINT: &str = "http://127.0.0.1:11434";
+fn ollama_endpoint() -> String {
+    std::env::var("EVOLVEAI_OLLAMA_ENDPOINT")
+        .ok()
+        .map(|value| value.trim().trim_end_matches('/').to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| DEFAULT_OLLAMA_ENDPOINT.to_string())
+}
+
+/// The user's setting. 0 means automatic.
+fn configured_context_tokens() -> usize {
+    match std::env::var("EVOLVEAI_CONTEXT_TOKENS")
+        .ok()
+        .and_then(|value| value.trim().parse::<usize>().ok())
+    {
+        None | Some(0) => 0,
+        Some(value) => value.clamp(2_048, 1_048_576),
+    }
+}
+
+static GPU_MEMORY: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+
+/// Total dedicated memory across discrete GPUs, detected once.
+async fn discrete_vram_bytes() -> Option<u64> {
+    if let Some(cached) = GPU_MEMORY.get() {
+        return *cached;
+    }
+
+    let profile = evolveai_hardware::HardwareProfile::detect_all().await;
+
+    let total: u64 = profile
+        .gpus
+        .iter()
+        .filter(|gpu| matches!(gpu.device_type, evolveai_hardware::GpuDeviceType::Discrete))
+        .filter_map(|gpu| gpu.dedicated_vram_bytes)
+        .sum();
+
+    let value = if total > 0 { Some(total) } else { None };
+    let _ = GPU_MEMORY.set(value);
+    value
+}
+
+async fn effective_context_tokens(model: &str) -> usize {
+    let setting = configured_context_tokens();
+    let endpoint = ollama_endpoint();
+
+    let info = evolveai_model_manager::get_model_context_info(&endpoint, model)
+        .await
+        .unwrap_or_default();
+
+    let effective = if setting > 0 {
+        match info.max_context {
+            Some(model_max) => setting.min(model_max as usize).max(2_048),
+            None => setting,
+        }
+    } else {
+        let size = evolveai_model_manager::list_ollama_models(&endpoint)
+            .await
+            .ok()
+            .and_then(|models| {
+                models
+                    .into_iter()
+                    .find(|entry| entry.name == model)
+                    .map(|entry| entry.size_bytes)
+            });
+
+        let vram = discrete_vram_bytes().await;
+
+        eprintln!(
+            "[context] auto: vram={vram:?} model_size={size:?} kv_bytes_per_token={:?} kv_fixed_bytes={}",
+            info.kv_bytes_per_token, info.kv_fixed_bytes
+        );
+
+        evolveai_model_manager::auto_context_tokens(vram, size, &info)
+    };
+
+    eprintln!(
+        "[context] window={effective} (setting={setting}, model max={:?})",
+        info.max_context
+    );
+
+    effective
+}
+
+fn configured_context_manager(max_tokens: usize) -> ContextManager {
+    ContextManager::new(ContextConfig {
+        max_tokens,
+        reserved_output_tokens: (max_tokens / 4).min(2_048),
+        min_recent_messages: 4,
+    })
+}
 
 fn parameter_id(params: &Value) -> Result<i64, String> {
     params
@@ -21,6 +114,15 @@ fn database_error(error: impl std::fmt::Display) -> Value {
     json!({
         "error": error.to_string()
     })
+}
+
+fn to_message_priority(priority: &ContextPriority) -> MessagePriority {
+    match priority {
+        ContextPriority::High => MessagePriority::High,
+        ContextPriority::Medium => MessagePriority::Medium,
+        ContextPriority::Low => MessagePriority::Low,
+        ContextPriority::Exclude => MessagePriority::Exclude,
+    }
 }
 
 // --------------------------------------------------
@@ -39,6 +141,8 @@ where
             });
         }
     };
+
+    let ctx_tokens = effective_context_tokens(&model).await;
 
     let user_content = match params.get("message").and_then(Value::as_str) {
         Some(message) if !message.trim().is_empty() => message.trim().to_string(),
@@ -73,44 +177,100 @@ where
         },
     };
 
-    // Reconstruct conversation history from SQLite.
+    // Reconstruct from the active context snapshot when available.    // SQLite is authoritative: load the full conversation history.
     let stored_messages = match database.list_messages(conversation_id) {
         Ok(messages) => messages,
         Err(error) => return database_error(error),
     };
 
-    let mut messages = stored_messages
+    // Per-message priorities. Messages without a row default to medium.
+    let priorities: HashMap<i64, MessagePriority> =
+        match database.list_context_items(conversation_id) {
+            Ok(items) => items
+                .into_iter()
+                .map(|item| (item.message_id, to_message_priority(&item.priority)))
+                .collect(),
+            Err(error) => return database_error(error),
+        };
+
+    let mut prioritized: Vec<PrioritizedMessage> = stored_messages
         .into_iter()
         .map(|message| {
+            let priority = priorities
+                .get(&message.id)
+                .copied()
+                .unwrap_or(MessagePriority::Medium);
+
             let tool_calls = message
                 .tool_calls_json
                 .as_deref()
                 .and_then(|value| serde_json::from_str(value).ok())
                 .unwrap_or_default();
 
-            LlmMessage {
-                role: message.role,
-                content: message.content,
-                tool_calls,
-                tool_name: message.tool_name,
+            PrioritizedMessage {
+                message: LlmMessage {
+                    role: message.role,
+                    content: message.content,
+                    tool_calls,
+                    tool_name: message.tool_name,
+                },
+                priority,
             }
         })
-        .collect::<Vec<_>>();
+        .collect();
 
     // Persist the new user message.
     if let Err(error) = database.save_message(conversation_id, "user", &user_content) {
         return database_error(error);
     }
 
-    messages.push(LlmMessage {
-        role: "user".to_string(),
-        content: user_content,
-        tool_calls: Vec::new(),
-        tool_name: None,
+    prioritized.push(PrioritizedMessage {
+        message: LlmMessage {
+            role: "user".to_string(),
+            content: user_content,
+            tool_calls: Vec::new(),
+            tool_name: None,
+        },
+        priority: MessagePriority::Medium,
     });
 
+    // Select what the model sees, honoring priorities and the token budget.
+    let selected = match configured_context_manager(ctx_tokens)
+        .prepare_context_with_priorities(&prioritized)
+    {
+        Ok(context) => context,
+        Err(error) => {
+            return json!({
+                "error": format!("Could not prepare context: {error}"),
+                "conversation_id": conversation_id
+            });
+        }
+    };
+
+    eprintln!(
+        "[context] sent={} removed={} tokens={}/{}",
+        selected.messages.len(),
+        selected.removed_messages,
+        selected.estimated_tokens,
+        selected.available_tokens
+    );
+
+    let context_stats = json!({
+        "estimated_tokens": selected.estimated_tokens,
+        "available_tokens": selected.available_tokens,
+        "max_tokens": selected.max_tokens,
+        "reserved_output_tokens": selected.reserved_output_tokens,
+        "utilization_percent": selected.utilization_percent,
+        "removed_messages": selected.removed_messages,
+        "truncated": selected.context_is_truncated
+    });
+
+    let mut messages = selected.messages;
+
     // Initialize Ollama.
-    let llm = match OllamaLlmClient::new(OLLAMA_ENDPOINT) {
+    let llm = match OllamaLlmClient::new(&ollama_endpoint())
+        .map(|client| client.with_num_ctx(ctx_tokens as u32))
+    {
         Ok(client) => Box::new(client),
         Err(error) => {
             return json!({
@@ -152,16 +312,368 @@ where
         .await
     {
         Ok(content) => {
+            // Prepare the next context snapshot.
+            let context_manager = configured_context_manager(ctx_tokens);
+
+            let context = match context_manager.prepare_context(&messages) {
+                Ok(context) => context,
+                Err(error) => {
+                    return json!({
+                        "error": format!(
+                            "Response generated, but context preparation failed: {error}"
+                        ),
+                        "content": content,
+                        "conversation_id": conversation_id
+                    });
+                }
+            };
+
+            // Serialize the prepared context.
+            let serialized = match serialize_context(&context.messages) {
+                Ok(serialized) => serialized,
+                Err(error) => {
+                    return json!({
+                        "error": format!(
+                            "Response generated, but context serialization failed: {error}"
+                        ),
+                        "content": content,
+                        "conversation_id": conversation_id
+                    });
+                }
+            };
+
+            // Save as a new immutable context version.
+            if let Err(error) =
+                database.save_context(conversation_id, &serialized, context.estimated_tokens)
+            {
+                return json!({
+                    "error": format!(
+                        "Response generated, but context persistence failed: {error}"
+                    ),
+                    "content": content,
+                    "conversation_id": conversation_id
+                });
+            }
+
             json!({
                 "content": content,
-                "conversation_id": conversation_id
+                "conversation_id": conversation_id,
+                "context": context_stats
             })
         }
-
         Err(error) => json!({
             "error": error,
             "conversation_id": conversation_id
         }),
+    }
+}
+
+fn handle_priority_request(method: &str, params: &Value, database: &Database) -> Value {
+    let conversation_id = match parameter_id(params) {
+        Ok(id) => id,
+        Err(error) => return json!({ "error": error }),
+    };
+
+    match method {
+        "conversation.priorities" => match database.list_context_items(conversation_id) {
+            Ok(items) => json!({
+                "items": items
+            }),
+            Err(error) => database_error(error),
+        },
+
+        "message.priority.update" => {
+            let item_id = match params.get("item_id").and_then(Value::as_i64) {
+                Some(id) if id > 0 => id,
+                _ => {
+                    return json!({
+                        "error": "A valid context item ID is required."
+                    });
+                }
+            };
+
+            let priority = match params.get("priority").and_then(Value::as_str) {
+                Some(value) => match ContextPriority::try_from(value) {
+                    Ok(priority) => priority,
+                    Err(_) => {
+                        return json!({
+                            "error": "Invalid priority. Use high, medium, low, or exclude."
+                        });
+                    }
+                },
+                None => {
+                    return json!({
+                        "error": "A priority is required."
+                    });
+                }
+            };
+
+            match database.update_context_item_priority(conversation_id, item_id, priority) {
+                Ok(true) => json!({
+                    "success": true
+                }),
+                Ok(false) => json!({
+                    "error": "Context item not found."
+                }),
+                Err(error) => database_error(error),
+            }
+        }
+
+        _ => json!({
+            "error": "Unknown priority operation."
+        }),
+    }
+}
+
+fn handle_context_request(method: &str, params: &Value, database: &Database) -> Value {
+    match method {
+        "context.items.list" => {
+            let conversation_id = match parameter_id(params) {
+                Ok(id) => id,
+                Err(error) => return json!({ "error": error }),
+            };
+
+            match database.list_context_items(conversation_id) {
+                Ok(items) => json!({
+                    "items": items
+                }),
+                Err(error) => database_error(error),
+            }
+        }
+
+        "context.item.priority" => {
+            let conversation_id = match parameter_id(params) {
+                Ok(id) => id,
+                Err(error) => return json!({ "error": error }),
+            };
+
+            let item_id = match params.get("item_id").and_then(Value::as_i64) {
+                Some(id) if id > 0 => id,
+                _ => {
+                    return json!({
+                        "error": "A valid item_id is required."
+                    });
+                }
+            };
+
+            let priority = match params.get("priority").and_then(Value::as_str) {
+                Some(value) => match evolveai_database::ContextPriority::try_from(value) {
+                    Ok(priority) => priority,
+                    Err(error) => return json!({ "error": error }),
+                },
+                None => {
+                    return json!({
+                        "error": "A valid priority is required."
+                    });
+                }
+            };
+
+            match database.update_context_item_priority(conversation_id, item_id, priority) {
+                Ok(true) => json!({ "success": true }),
+                Ok(false) => json!({
+                    "error": "Context item not found."
+                }),
+                Err(error) => database_error(error),
+            }
+        }
+
+        _ => json!({
+            "error": "Unknown context method."
+        }),
+    }
+}
+
+async fn handle_summarize(params: &Value, database: &Database) -> Value {
+    let conversation_id = match parameter_id(params) {
+        Ok(id) => id,
+        Err(error) => return json!({ "error": error }),
+    };
+
+    let model = match params.get("model").and_then(Value::as_str) {
+        Some(model) if !model.trim().is_empty() => model.to_string(),
+        _ => return json!({ "error": "A model is required." }),
+    };
+
+    let ctx_tokens = effective_context_tokens(&model).await;
+
+    let conversation = match database.get_conversation(conversation_id) {
+        Ok(Some(conversation)) => conversation,
+        Ok(None) => return json!({ "error": "Conversation not found." }),
+        Err(error) => return database_error(error),
+    };
+
+    let items = match database.list_context_items(conversation_id) {
+        Ok(items) => items,
+        Err(error) => return database_error(error),
+    };
+
+    // Build a labeled transcript: skip excluded items and raw tool output.
+    let mut entries: Vec<(ContextPriority, String)> = Vec::new();
+
+    for item in items {
+        if item.priority == ContextPriority::Exclude
+            || (item.role != "user" && item.role != "assistant")
+            || item.content.trim().is_empty()
+        {
+            continue;
+        }
+
+        let limit = if item.content.starts_with("[[document:") {
+            12_000
+        } else {
+            3_000
+        };
+        let text: String = item.content.chars().take(limit).collect();
+
+        let line = format!(
+            "[{}] {}: {}",
+            item.priority.as_str().to_uppercase(),
+            item.role.to_uppercase(),
+            text
+        );
+
+        entries.push((item.priority, line));
+    }
+
+    if entries.is_empty() {
+        return json!({ "error": "There is nothing to summarize." });
+    }
+
+    // Keep the transcript bounded: drop Low, then Medium (oldest first).
+    let max_chars: usize = ctx_tokens * 2;
+    let mut included = vec![true; entries.len()];
+    let mut total: usize = entries.iter().map(|(_, line)| line.len()).sum();
+
+    for drop in [ContextPriority::Low, ContextPriority::Medium] {
+        for index in 0..entries.len() {
+            if total <= max_chars {
+                break;
+            }
+
+            if included[index] && entries[index].0 == drop {
+                included[index] = false;
+                total -= entries[index].1.len();
+            }
+        }
+    }
+
+    let transcript = entries
+        .iter()
+        .zip(included.iter())
+        .filter(|(_, keep)| **keep)
+        .map(|((_, line), _)| line.as_str())
+        .collect::<Vec<_>>()
+        .join("\n\n");
+
+    let system_prompt = "You condense a developer's pair-programming conversation into a brief \
+        that lets a fresh conversation continue the work. Each line is tagged with a priority. \
+        Preserve HIGH items in detail, compress MEDIUM items, and mention LOW items only if \
+        essential. Capture: the overall goal, decisions made and why, constraints, current \
+        status, open tasks and next steps, and important file names, APIs or code details. \
+        Write concise Markdown with those sections. Do not invent anything.";
+
+    let llm = match OllamaLlmClient::new(&ollama_endpoint())
+        .map(|client| client.with_num_ctx(ctx_tokens as u32))
+    {
+        Ok(client) => client,
+        Err(error) => {
+            return json!({ "error": format!("Could not initialize Ollama: {error}") });
+        }
+    };
+
+    let messages = vec![
+        LlmMessage {
+            role: "system".to_string(),
+            content: system_prompt.to_string(),
+            tool_calls: Vec::new(),
+            tool_name: None,
+        },
+        LlmMessage {
+            role: "user".to_string(),
+            content: format!("Conversation to condense:\n\n{transcript}"),
+            tool_calls: Vec::new(),
+            tool_name: None,
+        },
+    ];
+
+    let summary = match llm.chat(&model, messages, Vec::new()).await {
+        Ok(response) if !response.content.trim().is_empty() => response.content.trim().to_string(),
+        Ok(_) => return json!({ "error": "The model returned an empty summary." }),
+        Err(error) => return json!({ "error": format!("Summary generation failed: {error}") }),
+    };
+
+    // New conversation seeded with the summary as a system message.
+    let title = format!("{} (summary)", conversation.title);
+
+    let new_conversation = match database.create_conversation(Some(&title)) {
+        Ok(conversation) => conversation,
+        Err(error) => return database_error(error),
+    };
+
+    let seeded = format!(
+        "Summary of the previous conversation \"{}\":\n\n{}",
+        conversation.title, summary
+    );
+
+    if let Err(error) = database.save_message(new_conversation.id, "system", &seeded) {
+        return database_error(error);
+    }
+
+    json!({
+        "conversation": new_conversation,
+        "summary": summary
+    })
+}
+
+fn handle_document_import(params: &Value, database: &Database) -> Value {
+    let ctx_tokens = match configured_context_tokens() {
+        0 => 16_384,
+        value => value,
+    };
+
+    let conversation_id = match parameter_id(params) {
+        Ok(id) => id,
+        Err(error) => return json!({ "error": error }),
+    };
+
+    let name = match params.get("name").and_then(Value::as_str) {
+        Some(name) if !name.trim().is_empty() => name.trim().to_string(),
+        _ => return json!({ "error": "A document name is required." }),
+    };
+
+    let content = match params.get("content").and_then(Value::as_str) {
+        Some(content) if !content.trim().is_empty() => content.to_string(),
+        _ => return json!({ "error": format!("{name} is empty.") }),
+    };
+
+    match database.get_conversation(conversation_id) {
+        Ok(Some(_)) => {}
+        Ok(None) => return json!({ "error": "Conversation not found." }),
+        Err(error) => return database_error(error),
+    }
+
+    // Reject documents that would crowd out the rest of the conversation.
+    let manager = configured_context_manager(ctx_tokens);
+    let tokens = ContextManager::estimate_tokens(&content);
+    let limit = manager.available_tokens() * 3 / 4;
+
+    if tokens > limit {
+        return json!({
+            "error": format!(
+                "{name} is about {tokens} tokens; the limit is {limit} at the current context size."
+            )
+        });
+    }
+
+    let body = format!("[[document: {name}]]\n{content}");
+
+    match database.save_message(conversation_id, "user", &body) {
+        Ok(message) => json!({
+            "success": true,
+            "message_id": message.id,
+            "estimated_tokens": tokens
+        }),
+        Err(error) => database_error(error),
     }
 }
 
@@ -170,7 +682,7 @@ where
 // --------------------------------------------------
 
 async fn handle_models_list() -> Value {
-    match evolveai_model_manager::list_ollama_models(OLLAMA_ENDPOINT).await {
+    match evolveai_model_manager::list_ollama_models(&ollama_endpoint()).await {
         Ok(models) => serde_json::to_value(models).unwrap_or_else(|error| {
             json!({
                 "error": format!("Model serialization failed: {error}")
@@ -447,8 +959,16 @@ async fn main() {
             };
 
             chat_result
+        } else if method == "context.summarize" {
+            handle_summarize(&params, &database).await
+        } else if method == "conversation.priorities" || method == "message.priority.update" {
+            handle_priority_request(method, &params, &database)
+        } else if method == "document.import" {
+            handle_document_import(&params, &database)
         } else if method.starts_with("conversation.") {
             handle_conversation_request(method, &params, &database)
+        } else if method.starts_with("context.") {
+            handle_context_request(method, &params, &database)
         } else {
             match method {
                 "hardware.scan" => {

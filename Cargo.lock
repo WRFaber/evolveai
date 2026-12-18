@@ -451,6 +451,7 @@ version = "0.1.0"
 dependencies = [
  "evolveai-agent",
  "evolveai-capabilities",
+ "evolveai-context-manager",
  "evolveai-database",
  "evolveai-hardware",
  "evolveai-llm",
@@ -498,6 +499,7 @@ version = "0.1.0"
 dependencies = [
  "directories",
  "evolveai-hardware",
+ "evolveai-llm",
  "rusqlite",
  "serde",
  "serde_json",
