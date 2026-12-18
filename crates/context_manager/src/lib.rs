@@ -1,4 +1,3 @@
-
 use evolveai_llm::LlmMessage;
 use serde::{Deserialize, Serialize};
 
@@ -35,7 +34,45 @@ pub struct ContextResult {
     pub utilization_percent: f32,
     pub context_is_truncated: bool,
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MessagePriority {
+    High,
+    Medium,
+    Low,
+    Exclude,
+}
 
+#[derive(Debug, Clone)]
+pub struct PrioritizedMessage {
+    pub message: LlmMessage,
+    pub priority: MessagePriority,
+}
+
+#[derive(Default)]
+struct PriorityGroup {
+    messages: Vec<LlmMessage>,
+    tokens: usize,
+    excluded: bool,
+    rank: u8,
+}
+
+impl PriorityGroup {
+    fn push(&mut self, item: &PrioritizedMessage) {
+        self.tokens += ContextManager::estimate_message_tokens(&item.message);
+        self.messages.push(item.message.clone());
+
+        let rank = match item.priority {
+            MessagePriority::High => 3,
+            MessagePriority::Medium => 2,
+            MessagePriority::Low => 1,
+            MessagePriority::Exclude => {
+                self.excluded = true;
+                0
+            }
+        };
+        self.rank = self.rank.max(rank);
+    }
+}
 impl ContextManager {
     pub fn new(config: ContextConfig) -> Self {
         Self { config }
@@ -102,8 +139,7 @@ impl ContextManager {
         let mut selected = Vec::new();
 
         for group in groups.iter().rev() {
-            let group_tokens: usize =
-                group.iter().map(Self::estimate_message_tokens).sum();
+            let group_tokens: usize = group.iter().map(Self::estimate_message_tokens).sum();
 
             if used_tokens + group_tokens > budget {
                 break;
@@ -129,8 +165,115 @@ impl ContextManager {
             .sum();
 
         let utilization_percent =
-            (estimated_tokens as f64 / budget as f64 * 100.0)
-                .min(100.0) as f32;
+            (estimated_tokens as f64 / budget as f64 * 100.0).min(100.0) as f32;
+
+        Ok(ContextResult {
+            context_is_truncated: removed_messages > 0,
+            messages: result_messages,
+            estimated_tokens,
+            removed_messages,
+            available_tokens: budget,
+            max_tokens: self.config.max_tokens,
+            reserved_output_tokens: self.config.reserved_output_tokens,
+            utilization_percent,
+        })
+    }
+
+    /// Priority-aware context selection. `items` must be in chronological order.
+    pub fn prepare_context_with_priorities(
+        &self,
+        items: &[PrioritizedMessage],
+    ) -> Result<ContextResult, String> {
+        let budget = self.available_tokens();
+
+        if budget == 0 {
+            return Err("Context input budget is zero.".into());
+        }
+
+        let system_messages: Vec<LlmMessage> = items
+            .iter()
+            .filter(|item| item.message.role == "system")
+            .map(|item| item.message.clone())
+            .collect();
+
+        let system_tokens: usize = system_messages
+            .iter()
+            .map(Self::estimate_message_tokens)
+            .sum();
+
+        if system_tokens >= budget {
+            return Err("System instructions exceed the available context budget.".into());
+        }
+
+        // Build complete groups so tool calls and responses are never split.
+        let mut groups: Vec<PriorityGroup> = Vec::new();
+        let mut current = PriorityGroup::default();
+        let mut non_system_total = 0usize;
+
+        for item in items.iter().filter(|item| item.message.role != "system") {
+            non_system_total += 1;
+            current.push(item);
+
+            if item.message.role != "assistant" || item.message.tool_calls.is_empty() {
+                groups.push(std::mem::take(&mut current));
+            }
+        }
+
+        if !current.messages.is_empty() {
+            groups.push(current);
+        }
+
+        let mut selected = vec![false; groups.len()];
+        let mut used_tokens = system_tokens;
+
+        // The latest group (the message being answered) is always included.
+        if let Some(last) = groups.len().checked_sub(1) {
+            used_tokens += groups[last].tokens;
+
+            if used_tokens > budget {
+                return Err("The latest message exceeds the available context budget.".into());
+            }
+
+            selected[last] = true;
+        }
+
+        // Fill remaining budget: High, then Medium, then Low; newest first.
+        for rank in [3u8, 2, 1] {
+            for index in (0..groups.len()).rev() {
+                let group = &groups[index];
+
+                if selected[index] || group.excluded || group.rank != rank {
+                    continue;
+                }
+
+                if used_tokens + group.tokens > budget {
+                    continue;
+                }
+
+                used_tokens += group.tokens;
+                selected[index] = true;
+            }
+        }
+
+        let mut result_messages = system_messages;
+        let mut included = 0usize;
+
+        for (index, group) in groups.iter().enumerate() {
+            if selected[index] {
+                included += group.messages.len();
+                result_messages.extend(group.messages.iter().cloned());
+            }
+        }
+
+        let removed_messages = non_system_total - included;
+
+        let estimated_tokens: usize = result_messages
+            .iter()
+            .map(Self::estimate_message_tokens)
+            .sum();
+
+        let utilization_percent =
+            (estimated_tokens as f64 / budget as f64 * 100.0).min(100.0) as f32;
 
         Ok(ContextResult {
             context_is_truncated: removed_messages > 0,
@@ -221,9 +364,15 @@ mod tests {
 
         let messages = vec![
             message("user", "one two three four five six seven eight nine ten"),
-            message("assistant", "one two three four five six seven eight nine ten"),
+            message(
+                "assistant",
+                "one two three four five six seven eight nine ten",
+            ),
             message("user", "one two three four five six seven eight nine ten"),
-            message("assistant", "one two three four five six seven eight nine ten"),
+            message(
+                "assistant",
+                "one two three four five six seven eight nine ten",
+            ),
         ];
 
         let result = manager.prepare_context(&messages).unwrap();
@@ -284,7 +433,10 @@ mod tests {
 
         let messages = vec![
             message("user", "one two three four five six seven eight nine ten"),
-            message("assistant", "one two three four five six seven eight nine ten"),
+            message(
+                "assistant",
+                "one two three four five six seven eight nine ten",
+            ),
             message("user", "recent"),
         ];
 
@@ -302,5 +454,117 @@ mod tests {
         let result = manager.prepare_context(&[message("user", "Hello")]);
 
         assert!(result.is_err());
+    }
+
+    // Each labeled message is 30 words = 44 estimated tokens.
+    fn labeled(label: &str) -> String {
+        format!("{label} {}", "w ".repeat(29).trim_end())
+    }
+
+    fn item(role: &str, label: &str, priority: MessagePriority) -> PrioritizedMessage {
+        PrioritizedMessage {
+            message: message(role, &labeled(label)),
+            priority,
+        }
+    }
+
+    fn labels(result: &ContextResult) -> Vec<String> {
+        result
+            .messages
+            .iter()
+            .map(|m| m.content.split_whitespace().next().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn priority_selection_drops_excluded_messages() {
+        let manager = manager(10_000, 0);
+
+        let items = vec![
+            item("user", "m1", MessagePriority::Medium),
+            item("assistant", "m2", MessagePriority::Exclude),
+            item("user", "m3", MessagePriority::Medium),
+        ];
+
+        let result = manager.prepare_context_with_priorities(&items).unwrap();
+
+        assert_eq!(labels(&result), vec!["m1", "m3"]);
+        assert_eq!(result.removed_messages, 1);
+        assert!(result.context_is_truncated);
+    }
+
+    #[test]
+    fn priority_selection_keeps_system_first_and_order_chronological() {
+        let manager = manager(10_000, 0);
+
+        let items = vec![
+            item("system", "sys", MessagePriority::Medium),
+            item("user", "m1", MessagePriority::Low),
+            item("assistant", "m2", MessagePriority::High),
+            item("user", "m3", MessagePriority::Medium),
+        ];
+
+        let result = manager.prepare_context_with_priorities(&items).unwrap();
+
+        assert_eq!(labels(&result), vec!["sys", "m1", "m2", "m3"]);
+        assert_eq!(result.removed_messages, 0);
+        assert!(!result.context_is_truncated);
+    }
+
+    #[test]
+    fn high_priority_survives_over_newer_medium_messages() {
+        // Budget fits only two 44-token messages.
+        let manager = manager(100, 0);
+
+        let items = vec![
+            item("user", "m1", MessagePriority::High),
+            item("assistant", "m2", MessagePriority::Medium),
+            item("user", "m3", MessagePriority::Medium),
+            item("assistant", "m4", MessagePriority::Medium),
+        ];
+
+        let result = manager.prepare_context_with_priorities(&items).unwrap();
+
+        // Latest (m4) is always kept; High (m1) beats the newer Medium ones.
+        assert_eq!(labels(&result), vec!["m1", "m4"]);
+        assert_eq!(result.removed_messages, 2);
+    }
+
+    #[test]
+    fn low_priority_is_dropped_before_medium() {
+        let manager = manager(100, 0);
+
+        let items = vec![
+            item("user", "m1", MessagePriority::Low),
+            item("assistant", "m2", MessagePriority::Medium),
+            item("user", "m3", MessagePriority::Medium),
+        ];
+
+        let result = manager.prepare_context_with_priorities(&items).unwrap();
+
+        assert_eq!(labels(&result), vec!["m2", "m3"]);
+    }
+
+    #[test]
+    fn latest_message_is_always_included() {
+        let manager = manager(10_000, 0);
+
+        let items = vec![
+            item("user", "m1", MessagePriority::Medium),
+            item("user", "m2", MessagePriority::Exclude),
+        ];
+
+        let result = manager.prepare_context_with_priorities(&items).unwrap();
+
+        assert_eq!(labels(&result), vec!["m1", "m2"]);
+    }
+
+    #[test]
+    fn errors_when_latest_message_exceeds_budget() {
+        let manager = manager(30, 0);
+
+        let items = vec![item("user", "m1", MessagePriority::Medium)];
+
+        assert!(manager.prepare_context_with_priorities(&items).is_err());
     }
 }
