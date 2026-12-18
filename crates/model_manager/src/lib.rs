@@ -4,4 +4,7 @@
 
 pub mod ollama;
 
-pub use ollama::{LocalModel, format_model_size, list_ollama_models};
+pub use ollama::{
+    LocalModel, ModelContextInfo, auto_context_tokens, estimate_kv_cache, format_model_size,
+    get_model_context_info, list_ollama_models,
+};

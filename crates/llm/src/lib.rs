@@ -58,13 +58,20 @@ pub trait LlmClient: Send + Sync {
 /// Ollama implementation of the common LLM interface.
 pub struct OllamaLlmClient {
     client: evolveai_provider_ollama::OllamaClient,
+    num_ctx: Option<u32>,
 }
 
 impl OllamaLlmClient {
     pub fn new(endpoint: &str) -> Result<Self, String> {
         Ok(Self {
             client: evolveai_provider_ollama::OllamaClient::new(endpoint)?,
+            num_ctx: None,
         })
+    }
+
+    pub fn with_num_ctx(mut self, num_ctx: u32) -> Self {
+        self.num_ctx = Some(num_ctx);
+        self
     }
 }
 
@@ -118,6 +125,11 @@ impl LlmClient for OllamaLlmClient {
             messages,
             tools,
             stream: false,
+            options: self
+                .num_ctx
+                .map(|num_ctx| evolveai_provider_ollama::ChatOptions {
+                    num_ctx: Some(num_ctx),
+                }),
         };
 
         let response = self.client.chat(request).await?;
@@ -187,6 +199,11 @@ impl LlmClient for OllamaLlmClient {
             messages,
             tools,
             stream: true,
+            options: self
+                .num_ctx
+                .map(|num_ctx| evolveai_provider_ollama::ChatOptions {
+                    num_ctx: Some(num_ctx),
+                }),
         };
 
         let response = self

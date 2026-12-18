@@ -47,6 +47,14 @@ pub struct ChatRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tools: Option<Vec<ToolDefinition>>,
     pub stream: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<ChatOptions>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ChatOptions {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub num_ctx: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -70,18 +78,32 @@ pub struct OllamaClient {
     endpoint: String,
 }
 
+fn remote_endpoints_allowed() -> bool {
+    std::env::var("EVOLVEAI_ALLOW_REMOTE_OLLAMA")
+        .map(|value| value == "1")
+        .unwrap_or(false)
+}
+
 impl OllamaClient {
     pub fn new(endpoint: &str) -> Result<Self, String> {
         let url = reqwest::Url::parse(endpoint.trim())
             .map_err(|_| "Invalid Ollama endpoint.".to_string())?;
+
+        let allow_remote = remote_endpoints_allowed();
 
         let is_local = matches!(
             url.host_str(),
             Some("localhost") | Some("127.0.0.1") | Some("::1")
         );
 
-        if url.scheme() != "http" || !is_local {
-            return Err("Only local Ollama endpoints are permitted.".to_string());
+        let scheme_ok = url.scheme() == "http" || (allow_remote && url.scheme() == "https");
+
+        if !scheme_ok || (!is_local && !allow_remote) {
+            return Err(
+                "Only local Ollama endpoints are permitted. To use a remote server, \
+                 enable the \"evolveai.ollama.allowRemote\" setting."
+                    .to_string(),
+            );
         }
 
         if !url.username().is_empty()
