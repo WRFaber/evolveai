@@ -59,3 +59,24 @@ export interface GpuInfo {
     driver_info: string | null;
     dedicated_vram_bytes: number | null;
 }
+
+export type ContextPriority = "high" | "medium" | "low" | "exclude";
+
+export interface ContextItem {
+    id: number;
+    conversation_id: number;
+    message_id: number;
+    role: string;
+    content: string;
+    priority: ContextPriority;
+}
+
+export interface ContextStats {
+    estimated_tokens: number;
+    available_tokens: number;
+    max_tokens: number;
+    reserved_output_tokens: number;
+    utilization_percent: number;
+    removed_messages: number;
+    truncated: boolean;
+}

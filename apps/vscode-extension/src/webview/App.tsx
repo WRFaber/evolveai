@@ -7,6 +7,7 @@ import type {
     Conversation
 } from "./types";
 import "./styles/dashboard.css";
+import type { ContextItem, ContextPriority, ContextStats } from "./types";
 
 declare function acquireVsCodeApi(): {
     postMessage(message: unknown): void;
@@ -67,15 +68,20 @@ export default function App() {
 
     // Track conversation loading requests.
     const conversationLoadRequestRef = useRef(0);
+    const defaultModelRef = useRef("");
 
     const [models, setModels] = useState<LocalModel[]>([]);
     const [selectedModel, setSelectedModel] = useState("");
     const [modelsLoading, setModelsLoading] = useState(false);
     const [modelsError, setModelsError] = useState<string | null>(null);
+    const [contextItems, setContextItems] = useState<ContextItem[]>([]);
+    const [contextStats, setContextStats] = useState<ContextStats | null>(null);
 
     const loadModels = () => {
         setModelsLoading(true);
         setModelsError(null);
+
+        vscode.postMessage({ command: "settings" });
 
         vscode.postMessage({
             command: "models"
@@ -105,6 +111,54 @@ export default function App() {
             command: "loadConversation",
             conversationId,
             requestId
+        });
+    };
+
+    const refreshContextItems = (conversationId: number) => {
+        vscode.postMessage({
+            command: "loadContextItems",
+            conversationId
+        });
+    };
+
+    const summarizeConversation = () => {
+        const conversationId = activeConversationIdRef.current;
+
+        if (conversationId === null || !selectedModel || chatLoading) return;
+
+        setChatError(null);
+        setChatLoading(true);
+
+        vscode.postMessage({
+            command: "summarizeConversation",
+            conversationId,
+            model: selectedModel
+        });
+    };
+
+    const importDocuments = () => {
+        const conversationId = activeConversationIdRef.current;
+
+        if (conversationId === null || chatLoading) return;
+
+        setChatError(null);
+
+        vscode.postMessage({
+            command: "importDocument",
+            conversationId
+        });
+    };
+
+    const setPriority = (itemId: number, priority: ContextPriority) => {
+        const conversationId = activeConversationIdRef.current;
+
+        if (conversationId === null) return;
+
+        vscode.postMessage({
+            command: "updateContextPriority",
+            conversationId,
+            itemId,
+            priority
         });
     };
 
@@ -171,6 +225,16 @@ export default function App() {
         });
     };
 
+
+    useEffect(() => {
+        setContextItems([]);
+        setContextStats(null);
+
+        if (activeConversationId !== null) {
+            refreshContextItems(activeConversationId);
+        }
+    }, [activeConversationId]);
+
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
             const message = event.data;
@@ -190,6 +254,15 @@ export default function App() {
                 return;
             }
 
+            if (message.command === "settingsResult") {
+                defaultModelRef.current =
+                    typeof message.defaultModel === "string"
+                        ? message.defaultModel
+                        : "";
+
+                return;
+            }
+
             // ----------------------------------------
             // MODELS
             // ----------------------------------------
@@ -206,11 +279,11 @@ export default function App() {
                     setModels(availableModels);
 
                     setSelectedModel(previous =>
-                        availableModels.some(
-                            model => model.name === previous
-                        )
+                        availableModels.some(model => model.name === previous)
                             ? previous
-                            : availableModels[0]?.name ?? ""
+                            : availableModels.find(
+                                model => model.name === defaultModelRef.current
+                            )?.name ?? availableModels[0]?.name ?? ""
                     );
 
                     setModelsError(
@@ -221,6 +294,95 @@ export default function App() {
                 }
 
                 setModelsLoading(false);
+                return;
+            }
+
+            if (message.command === "documentsImported") {
+                const results = Array.isArray(message.results) ? message.results : [];
+                const failures = results
+                    .filter((entry: any) => entry.error)
+                    .map((entry: any) => String(entry.error));
+                const imported = results.length - failures.length;
+
+                if (failures.length > 0) {
+                    setChatError(failures.join(" "));
+                }
+
+                if (imported > 0 && message.conversationId === activeConversationIdRef.current) {
+                    const requestId = ++conversationLoadRequestRef.current;
+
+                    setMessages([]);
+                    setConversationLoading(true);
+
+                    vscode.postMessage({
+                        command: "loadConversation",
+                        conversationId: message.conversationId,
+                        requestId
+                    });
+
+                    refreshContextItems(message.conversationId);
+                }
+
+                return;
+            }
+
+            if (message.command === "summaryResult") {
+                setChatLoading(false);
+
+                const created = message.result?.conversation;
+
+                if (message.result?.error || !created) {
+                    setChatError(String(message.result?.error ?? "Summary failed."));
+                    return;
+                }
+
+                const requestId = ++conversationLoadRequestRef.current;
+
+                activeConversationIdRef.current = created.id;
+                setActiveConversationId(created.id);
+                setMessages([]);
+                setChatError(null);
+                setConversationLoading(true);
+                setConversationSearchResults(null);
+
+                vscode.postMessage({ command: "conversations" });
+                vscode.postMessage({
+                    command: "loadConversation",
+                    conversationId: created.id,
+                    requestId
+                });
+
+                return;
+            }
+
+            if (message.command === "contextItemsResult") {
+                if (message.conversationId !== activeConversationIdRef.current) {
+                    return;
+                }
+
+                setContextItems(
+                    Array.isArray(message.result?.items)
+                        ? message.result.items
+                        : []
+                );
+
+                return;
+            }
+
+            if (message.command === "contextPriorityUpdated") {
+                if (message.result?.error) {
+                    setChatError(String(message.result.error));
+                    return;
+                }
+
+                setContextItems(previous =>
+                    previous.map(item =>
+                        item.id === message.itemId
+                            ? { ...item, priority: message.priority }
+                            : item
+                    )
+                );
+
                 return;
             }
 
@@ -275,6 +437,12 @@ export default function App() {
                 }
 
                 const content = message.result?.content;
+
+                if (message.result?.context) {
+                    setContextStats(message.result.context);
+                }
+
+                refreshContextItems(message.conversationId);
 
                 if (typeof content !== "string") {
                     setChatError("Invalid chat response.");
@@ -637,6 +805,11 @@ export default function App() {
                     conversationSearchResults={
                         conversationSearchResults ?? []
                     }
+                    contextItems={contextItems}
+                    contextStats={contextStats}
+                    onSetPriority={setPriority}
+                    onSummarize={summarizeConversation}
+                    onImportDocuments={importDocuments}
                 />
             )}
 

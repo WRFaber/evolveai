@@ -8,7 +8,7 @@ import React, {
 
 import "../styles/chat.css";
 import MarkdownMessage from "./MarkdownMessage";
-
+import type { ContextItem, ContextPriority, ContextStats } from "../types";
 interface ChatMessage {
     role: "user" | "assistant";
     content: string;
@@ -59,6 +59,11 @@ interface Props {
     onSearchConversations: (query: string) => void;
 
     conversationSearchResults: Conversation[];
+    contextItems: ContextItem[];
+    contextStats: ContextStats | null;
+    onSetPriority: (itemId: number, priority: ContextPriority) => void;
+    onSummarize: () => void;
+    onImportDocuments: () => void;
 }
 
 type Priority = "high" | "normal" | "low";
@@ -82,7 +87,12 @@ export default function ChatPanel({
     onRenameConversation,
     onDeleteConversation,
     onSearchConversations,
-    conversationSearchResults
+    conversationSearchResults,
+    contextItems,
+    contextStats,
+    onSetPriority,
+    onSummarize,
+    onImportDocuments,
 }: Props) {
 
     // ----------------------------------------
@@ -196,19 +206,9 @@ export default function ChatPanel({
     // PRIORITY MANAGEMENT
     // ----------------------------------------
 
-    const highPriorityCount = Object.values(priorities)
-        .filter(priority => priority === "high")
-        .length;
-
-    const togglePriority = (index: number) => {
-        setPriorities(previous => ({
-            ...previous,
-            [index]:
-                previous[index] === "high"
-                    ? "normal"
-                    : "high"
-        }));
-    };
+    const highPriorityCount = contextItems.filter(
+        item => item.priority === "high"
+    ).length;
 
     // ----------------------------------------
     // SEND MESSAGE
@@ -323,9 +323,11 @@ export default function ChatPanel({
     // ----------------------------------------
 
     const handleRecompress = () => {
-        setContextNotice(
-            "Context Engine integration is pending. Priority selections are retained locally."
-        );
+        if (loading || activeConversationId === null || messages.length === 0) {
+            return;
+        }
+
+        onSummarize();
     };
 
     return (
@@ -426,20 +428,38 @@ export default function ChatPanel({
                     </div>
 
                     <div className="context-progress">
-                        <div className="context-progress-fill" />
+                        <div
+                            className="context-progress-fill"
+                            style={{
+                                width: `${Math.min(contextStats?.utilization_percent ?? 0, 100)}%`
+                            }}
+                        />
                     </div>
 
                     <div className="context-bottom">
-                        <span>Context usage unavailable</span>
+                        <span>
+                            {contextStats
+                                ? `${contextStats.estimated_tokens} / ${contextStats.available_tokens} tokens (${Math.round(contextStats.utilization_percent)}%)`
+                                : "Context usage unavailable"}
+                        </span>
                         <span>
                             {highPriorityCount} priority items
+                            {contextStats && contextStats.removed_messages > 0
+                                ? ` · ${contextStats.removed_messages} trimmed`
+                                : ""}
                         </span>
                     </div>
                 </button>
 
                 {contextOpen && (
                     <div className="context-expanded">
-
+                        <button
+                            className="recompress-button"
+                            disabled={loading || activeConversationId === null}
+                            onClick={onImportDocuments}
+                        >
+                            Add document to context
+                        </button>
                         <div className="context-section-heading">
                             <div>
                                 <h3>Context Management</h3>
@@ -448,9 +468,6 @@ export default function ChatPanel({
                                 </p>
                             </div>
 
-                            <span className="pending-label">
-                                NOT CONNECTED
-                            </span>
                         </div>
 
                         <div className="context-stats">
@@ -482,40 +499,44 @@ export default function ChatPanel({
                         </div>
 
                         <div className="priority-list">
-                            {messages.length === 0 && (
+                            {contextItems.length === 0 && (
                                 <p className="muted-text">
                                     Messages will appear here when you start chatting.
                                 </p>
                             )}
 
-                            {messages.map((message, index) => (
-                                <div
-                                    className="priority-item"
-                                    key={index}
-                                >
+                            {contextItems.map(item => (
+                                <div className="priority-item" key={item.id}>
                                     <div className="priority-message">
                                         <span className="priority-role">
-                                            {message.role === "user"
+                                            {item.role === "user"
                                                 ? "YOU"
-                                                : "EVOLVEAI"}
+                                                : item.role === "tool"
+                                                    ? "TOOL"
+                                                    : "EVOLVEAI"}
                                         </span>
 
                                         <span className="priority-content">
-                                            {message.content}
+                                            {item.content}
                                         </span>
                                     </div>
 
-                                    <button
-                                        className={`priority-button ${priorities[index] === "high"
-                                            ? "priority-active"
-                                            : ""
-                                            }`}
-                                        onClick={() => togglePriority(index)}
+                                    <select
+                                        className="priority-button"
+                                        value={item.priority}
+                                        disabled={loading}
+                                        onChange={event =>
+                                            onSetPriority(
+                                                item.id,
+                                                event.target.value as ContextPriority
+                                            )
+                                        }
                                     >
-                                        {priorities[index] === "high"
-                                            ? "★ Important"
-                                            : "☆ Prioritize"}
-                                    </button>
+                                        <option value="high">High</option>
+                                        <option value="medium">Medium</option>
+                                        <option value="low">Low</option>
+                                        <option value="exclude">Exclude</option>
+                                    </select>
                                 </div>
                             ))}
                         </div>
@@ -550,7 +571,7 @@ export default function ChatPanel({
                                 className="recompress-button"
                                 onClick={handleRecompress}
                             >
-                                ↻ Recompress Context
+                                ↻ Compress To New Chat
                             </button>
                         </div>
                     </div>

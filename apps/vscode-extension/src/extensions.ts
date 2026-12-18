@@ -21,7 +21,9 @@ class BackendClient {
     constructor(
         private readonly workspaceRoot: string,
         private readonly databasePath: string,
-        private readonly output: vscode.OutputChannel
+        private readonly output: vscode.OutputChannel,
+        private readonly extensionPath: string,
+        private readonly useBundledBackend: boolean
     ) { }
 
     private start(): void {
@@ -29,22 +31,41 @@ class BackendClient {
             return;
         }
 
-        const executable = path.join(
-            this.workspaceRoot,
-            "target",
-            "debug",
+        const binaryName =
             process.platform === "win32"
                 ? "evolveai-backend.exe"
-                : "evolveai-backend"
-        );
+                : "evolveai-backend";
 
+        const bundled = path.join(this.extensionPath, "bin", binaryName);
+
+        const executable =
+            this.useBundledBackend && fs.existsSync(bundled)
+                ? bundled
+                : path.join(this.workspaceRoot, "target", "debug", binaryName);
         this.output.appendLine(`Starting backend: ${executable}`);
 
         this.process = spawn(executable, [
             "--database-path",
             this.databasePath
         ], {
-            stdio: ["pipe", "pipe", "pipe"]
+            stdio: ["pipe", "pipe", "pipe"],
+            env: {
+                ...process.env,
+                EVOLVEAI_OLLAMA_ENDPOINT:
+                    vscode.workspace
+                        .getConfiguration("evolveai")
+                        .get<string>("ollama.endpoint", ""),
+                EVOLVEAI_CONTEXT_TOKENS: String(
+                    vscode.workspace
+                        .getConfiguration("evolveai")
+                        .get<number>("contextTokens", 0),
+                ),
+                EVOLVEAI_ALLOW_REMOTE_OLLAMA: vscode.workspace
+                    .getConfiguration("evolveai")
+                    .get<boolean>("ollama.allowRemote", false)
+                    ? "1"
+                    : "0",
+            }
         });
 
         const current = this.process;
@@ -159,6 +180,11 @@ class BackendClient {
         });
     }
 
+    restart(): void {
+        this.output.appendLine("Settings changed; restarting backend.");
+        this.process?.kill();
+    }
+
     dispose(): void {
         this.process?.kill();
         this.process = undefined;
@@ -204,6 +230,18 @@ class DashboardProvider implements vscode.WebviewViewProvider {
                     view.webview.postMessage({
                         command: "scanResult",
                         result
+                    });
+
+                    return;
+                }
+
+                if (message.command === "settings") {
+                    view.webview.postMessage({
+                        command: "settingsResult",
+                        defaultModel: vscode.workspace
+                            .getConfiguration("evolveai")
+                            .get<string>("defaultModel", "")
+                            .trim()
                     });
 
                     return;
@@ -359,6 +397,118 @@ class DashboardProvider implements vscode.WebviewViewProvider {
                     return;
                 }
 
+                if (message.command === "loadContextItems") {
+                    const result = await this.backend.request(
+                        "context.items.list",
+                        {
+                            conversation_id: message.conversationId
+                        }
+                    );
+
+                    view.webview.postMessage({
+                        command: "contextItemsResult",
+                        conversationId: message.conversationId,
+                        result
+                    });
+
+                    return;
+                }
+
+                if (message.command === "updateContextPriority") {
+                    const result = await this.backend.request(
+                        "context.item.priority",
+                        {
+                            conversation_id: message.conversationId,
+                            item_id: message.itemId,
+                            priority: message.priority
+                        }
+                    );
+
+                    view.webview.postMessage({
+                        command: "contextPriorityUpdated",
+                        conversationId: message.conversationId,
+                        itemId: message.itemId,
+                        priority: message.priority,
+                        result
+                    });
+
+                    return;
+                }
+
+                if (message.command === "summarizeConversation") {
+                    const result = await this.backend.request(
+                        "context.summarize",
+                        {
+                            conversation_id: message.conversationId,
+                            model: message.model
+                        }
+                    );
+
+                    view.webview.postMessage({
+                        command: "summaryResult",
+                        conversationId: message.conversationId,
+                        result
+                    });
+
+                    return;
+                }
+
+                if (message.command === "importDocument") {
+                    const picked = await vscode.window.showOpenDialog({
+                        canSelectMany: true,
+                        openLabel: "Add to context",
+                        filters: {
+                            "Text and code": [
+                                "txt", "md", "json", "csv", "log", "yaml", "yml", "toml",
+                                "xml", "html", "css", "ts", "tsx", "js", "jsx", "py", "rs",
+                                "go", "java", "c", "cpp", "h", "cs", "sql", "sh", "ps1"
+                            ]
+                        }
+                    });
+
+                    const results: { name: string; error?: string }[] = [];
+
+                    for (const uri of picked ?? []) {
+                        const name = path.basename(uri.fsPath);
+
+                        try {
+                            const bytes = await vscode.workspace.fs.readFile(uri);
+
+                            if (bytes.length > 500_000) {
+                                results.push({ name, error: `${name} is larger than 500 KB.` });
+                                continue;
+                            }
+
+                            const text = Buffer.from(bytes).toString("utf8");
+
+                            if (text.includes("\u0000")) {
+                                results.push({ name, error: `${name} looks like a binary file.` });
+                                continue;
+                            }
+
+                            const result: any = await this.backend.request(
+                                "document.import",
+                                {
+                                    conversation_id: message.conversationId,
+                                    name,
+                                    content: text
+                                }
+                            );
+
+                            results.push({ name, error: result?.error });
+                        } catch (error) {
+                            results.push({ name, error: `${name}: ${String(error)}` });
+                        }
+                    }
+
+                    view.webview.postMessage({
+                        command: "documentsImported",
+                        conversationId: message.conversationId,
+                        results
+                    });
+
+                    return;
+                }
             } catch (error) {
                 view.webview.postMessage({
                     command: "error",
@@ -446,7 +596,9 @@ export function activate(context: vscode.ExtensionContext): void {
     const backend = new BackendClient(
         workspaceRoot,
         databasePath,
-        output
+        output,
+        context.extensionPath,
+        context.extensionMode !== vscode.ExtensionMode.Development
     );
     const provider = new DashboardProvider(
         backend,
@@ -459,7 +611,16 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.window.registerWebviewViewProvider(
             "evolveai.dashboard",
             provider
-        )
+        ),
+        vscode.workspace.onDidChangeConfiguration(event => {
+            if (
+                event.affectsConfiguration("evolveai.ollama.endpoint") ||
+                event.affectsConfiguration("evolveai.contextTokens") ||
+                event.affectsConfiguration("evolveai.ollama.allowRemote")
+            ) {
+                backend.restart();
+            }
+        }),
     );
 
     output.appendLine("EvolveAI extension activated.");

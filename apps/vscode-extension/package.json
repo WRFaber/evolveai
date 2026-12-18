@@ -1,7 +1,29 @@
 {
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/WRFaber/evolveai"
+  },
   "name": "evolveai",
   "displayName": "EvolveAI",
   "description": "Your local AI development assistant",
+  "icon": "resources/icon.png",
+  "galleryBanner": {
+    "color": "#181c28",
+    "theme": "dark"
+  },
+  "keywords": [
+    "ai",
+    "local llm",
+    "ollama",
+    "context",
+    "chat",
+    "assistant"
+  ],
+  "homepage": "https://github.com/WRFaber/evolveai",
+  "bugs": {
+    "url": "https://github.com/WRFaber/evolveai/issues"
+  },
   "version": "0.1.0",
   "publisher": "evolveai",
   "engines": {
@@ -15,8 +37,44 @@
     "onView:evolveai.dashboard"
   ],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "evolveai",
+          "title": "EvolveAI",
+          "icon": "resources/activity.svg"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "EvolveAI",
+      "properties": {
+        "evolveai.ollama.endpoint": {
+          "type": "string",
+          "default": "http://127.0.0.1:11434",
+          "description": "URL of the Ollama server."
+        },
+        "evolveai.defaultModel": {
+          "type": "string",
+          "default": "",
+          "description": "Model to preselect in chat (for example gemma3:12b). Leave empty to use the first installed model."
+        },
+        "evolveai.contextTokens": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 1048576,
+          "description": "Context window in tokens. 0 (default) chooses automatically from your GPU memory and the model's limits. A number uses exactly that, up to the model's own maximum. Larger values use much more memory and can fail to load or slow down generation; if the model fails to start, lower this or use 0."
+        },
+        "evolveai.ollama.allowRemote": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow connecting to an Ollama server that is not on this computer. Your prompts and documents will be sent over the network to that server, so only enable this for servers you trust."
+        }
+      }
+    },
     "views": {
-      "explorer": [
+      "evolveai": [
         {
           "id": "evolveai.dashboard",
           "type": "webview",
@@ -29,13 +87,16 @@
     "compile": "npm run compile:extension && npm run compile:webview",
     "compile:extension": "tsc -p ./",
     "compile:webview": "esbuild src/webview/main.tsx --bundle --outfile=media/main.js --loader:.tsx=tsx --loader:.ts=ts",
-    "watch": "tsc -watch -p ./"
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package --no-dependencies --target win32-x64",
+    "@vscode/vsce": "^3.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "typescript": "^5.7.0"
   },
