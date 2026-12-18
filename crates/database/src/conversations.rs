@@ -173,6 +173,23 @@ impl Database {
 
         let message_id = transaction.last_insert_rowid();
 
+        // Every non-system conversation message becomes a context item.
+        if role != "system" {
+            transaction.execute(
+                "
+        INSERT INTO context_items (
+            conversation_id,
+            message_id,
+            priority,
+            created_at,
+            updated_at
+        )
+        VALUES (?1, ?2, 'medium', ?3, ?3)
+        ",
+                params![conversation_id, message_id, now],
+            )?;
+        }
+
         let generated_title: String = content
             .lines()
             .next()

@@ -8,6 +8,7 @@ pub enum DatabaseError {
     ApplicationDataDirectoryUnavailable,
     UnsupportedSchemaVersion(i64),
     InvalidMessageRole(String),
+    InvalidContextPriority(String),
 }
 
 impl fmt::Display for DatabaseError {
@@ -26,6 +27,9 @@ impl fmt::Display for DatabaseError {
             }
             Self::InvalidMessageRole(role) => {
                 write!(f, "Invalid conversation message role: {role}")
+            }
+            Self::InvalidContextPriority(priority) => {
+                write!(f, "Invalid context priority: {priority}")
             }
         }
     }

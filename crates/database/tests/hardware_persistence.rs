@@ -118,10 +118,10 @@ fn reopening_database_preserves_existing_records() {
 }
 
 #[test]
-fn initializes_schema_version_four() {
+fn initializes_schema_version_six() {
     let database = crate::Database::open(":memory:").unwrap();
 
-    assert_eq!(database.schema_version().unwrap(), 4);
+    assert_eq!(database.schema_version().unwrap(), 6);
 }
 
 #[test]
