@@ -778,7 +778,7 @@ export default function App() {
                     className={activeView === "hardware" ? "active" : ""}
                     onClick={() => setActiveView("hardware")}
                 >
-                    Hardware
+                    Self-Improvement
                 </button>
             </nav>
 
